@@ -1,7 +1,9 @@
 extends "res://tests/test_case.gd"
+## Autoload RunState: bọc một RunData, lo tín hiệu và lưu/tải đĩa.
 
 const TEST_DIR := "user://test_saves"
 var _original_dir: String
+var _warrior: CharacterData = load("res://data/characters/warrior.tres")
 
 
 func before_each() -> void:
@@ -9,117 +11,79 @@ func before_each() -> void:
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 	SaveSystem.save_dir = TEST_DIR
 	SaveSystem.delete_run()
-	RunState.end_run(false) if RunState.is_active else null
+	RunState.current = null
 
 
 func after_each() -> void:
+	RunState.current = null
 	SaveSystem.delete_run()
 	SaveSystem.save_dir = _original_dir
 
 
-func _start(seed_value: int = 12345) -> bool:
-	var deck: Array[String] = ["strike", "strike", "defend"]
-	return RunState.start_new_run("warrior", 80, deck, 99, seed_value)
+func test_start_new_run_creates_data_and_announces_it() -> void:
+	var seen: Array[String] = []
+	var listener := func(id: String) -> void: seen.append(id)
+	EventBus.run_started.connect(listener)
+	assert_true(RunState.start_new_run(_warrior, 77))
+	EventBus.run_started.disconnect(listener)
+	assert_true(RunState.is_active())
+	assert_eq(RunState.current.seed_value, 77)
+	assert_eq(RunState.current.hp, _warrior.max_hp)
+	assert_eq(seen, ["warrior"] as Array[String])
 
 
-func test_start_new_run_sets_initial_values() -> void:
-	assert_true(_start())
-	assert_true(RunState.is_active)
-	assert_eq(RunState.hp, 80)
-	assert_eq(RunState.max_hp, 80)
-	assert_eq(RunState.gold, 99)
-	assert_eq(RunState.deck.size(), 3)
+func test_zero_seed_picks_a_random_one() -> void:
+	assert_true(RunState.start_new_run(_warrior))
+	var first := RunState.current.seed_value
+	assert_true(RunState.start_new_run(_warrior))
+	assert_ne(RunState.current.seed_value, first)
 
 
-func test_start_new_run_rejects_invalid_params() -> void:
-	var empty_deck: Array[String] = []
-	assert_false(RunState.start_new_run("", 80, ["a"] as Array[String]))
-	assert_false(RunState.start_new_run("warrior", 0, ["a"] as Array[String]))
-	assert_false(RunState.start_new_run("warrior", 80, empty_deck))
+func test_invalid_character_is_rejected_and_keeps_the_current_run() -> void:
+	RunState.start_new_run(_warrior, 5)
+	var before := RunState.current
+	assert_false(RunState.start_new_run(null, 6))
+	assert_false(RunState.start_new_run(CharacterData.new(), 6))
+	assert_true(RunState.current == before)
 
 
-func test_start_copies_deck_instead_of_aliasing() -> void:
-	var deck: Array[String] = ["strike"]
-	RunState.start_new_run("warrior", 80, deck, 99, 1)
-	deck.append("hacked")
-	assert_eq(RunState.deck.size(), 1)
-
-
-func test_change_hp_is_clamped() -> void:
-	_start()
-	RunState.change_hp(-1000)
-	assert_eq(RunState.hp, 0)
-	RunState.change_hp(1000)
-	assert_eq(RunState.hp, 80)
-
-
-func test_change_gold_cannot_go_negative() -> void:
-	_start()
-	assert_false(RunState.change_gold(-100))
-	assert_eq(RunState.gold, 99)
-	assert_true(RunState.change_gold(-99))
-	assert_eq(RunState.gold, 0)
-
-
-func test_mutators_refuse_when_no_active_run() -> void:
-	assert_false(RunState.is_active)
-	assert_false(RunState.change_hp(-1))
-	assert_false(RunState.change_gold(1))
-	assert_false(RunState.add_card("strike"))
-
-
-func test_remove_card_removes_only_one_copy() -> void:
-	_start()
-	assert_true(RunState.remove_card("strike"))
-	assert_eq(RunState.deck.count("strike"), 1)
-	assert_false(RunState.remove_card("missing"))
-
-
-func test_to_dict_returns_copies() -> void:
-	_start()
-	var data := RunState.to_dict()
-	(data["deck"] as Array).append("hacked")
-	assert_eq(RunState.deck.size(), 3)
-
-
-func test_save_and_load_roundtrip_preserves_everything() -> void:
-	_start(9007199254740993)  # lớn hơn 2^53: float sẽ làm mất độ chính xác
-	RunState.change_hp(-10)
-	RunState.add_card("bash")
-	RunState.rng.randi()
-	var expected_next := RunState.rng.randi()
-	RunState.start_new_run("x", 1, ["x"] as Array[String])  # làm bẩn state
-	_start(9007199254740993)
-	RunState.change_hp(-10)
-	RunState.add_card("bash")
-	RunState.rng.randi()
+func test_save_and_load_roundtrip() -> void:
+	RunState.start_new_run(_warrior, 9007199254740993)  # lớn hơn 2^53: float sẽ làm mất độ chính xác
+	RunState.current.change_hp(-10)
 	assert_true(RunState.save_to_disk())
-	var saved_seed := RunState.seed_value
-	RunState.start_new_run("other", 5, ["z"] as Array[String])
+	var expected := RunState.current.to_dict()
+	RunState.start_new_run(_warrior, 3)
 	assert_true(RunState.load_from_disk())
-	assert_eq(RunState.character_id, "warrior")
-	assert_eq(RunState.seed_value, saved_seed)
-	assert_eq(RunState.hp, 70)
-	assert_eq(RunState.deck.size(), 4)
-	assert_eq(RunState.rng.randi(), expected_next, "RNG phải tiếp tục đúng chuỗi sau khi load")
+	assert_eq(RunState.current.to_dict(), expected)
 
 
-func test_from_dict_rejects_invalid_and_keeps_current_state() -> void:
-	_start()
-	var bad := RunState.to_dict()
-	bad["hp"] = 9999  # vượt max_hp
-	assert_false(RunState.from_dict(bad))
-	assert_eq(RunState.hp, 80, "state hiện tại không được bị ghi đè")
-	assert_false(RunState.from_dict({}))
-	var wrong_type := RunState.to_dict()
-	wrong_type["deck"] = "not an array"
-	assert_false(RunState.from_dict(wrong_type))
+func test_load_of_invalid_save_keeps_the_current_run() -> void:
+	RunState.start_new_run(_warrior, 5)
+	SaveSystem.save_run({"hp": 1})
+	var before := RunState.current
+	assert_false(RunState.load_from_disk())
+	assert_true(RunState.current == before)
 
 
-func test_end_run_deactivates_and_deletes_save() -> void:
-	_start()
-	RunState.save_to_disk()
-	assert_true(RunState.end_run(true))
-	assert_false(RunState.is_active)
+func test_load_without_a_save_is_rejected() -> void:
+	assert_false(RunState.load_from_disk())
+	assert_false(RunState.is_active())
+
+
+func test_save_without_a_run_is_rejected() -> void:
+	assert_false(RunState.save_to_disk())
 	assert_false(SaveSystem.has_run())
+
+
+func test_end_run_clears_data_deletes_save_and_announces() -> void:
+	RunState.start_new_run(_warrior, 5)
+	RunState.save_to_disk()
+	var seen: Array[bool] = []
+	var listener := func(victory: bool) -> void: seen.append(victory)
+	EventBus.run_ended.connect(listener)
+	assert_true(RunState.end_run(true))
 	assert_false(RunState.end_run(true), "end_run lần 2 phải bị từ chối")
+	EventBus.run_ended.disconnect(listener)
+	assert_false(RunState.is_active())
+	assert_false(SaveSystem.has_run())
+	assert_eq(seen, [true] as Array[bool])

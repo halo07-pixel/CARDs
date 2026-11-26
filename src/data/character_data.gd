@@ -9,6 +9,7 @@ extends Resource
 @export var draw_per_turn: int = 5
 @export var starting_gold: int = 99
 @export var starting_deck: Array[StringName] = []
+@export var starting_relics: Array[StringName] = []
 @export var icon_id: StringName = &""
 
 
@@ -40,5 +41,9 @@ func validate() -> Array[String]:
 	for card_id in starting_deck:
 		if card_id.is_empty():
 			errors.append("starting_deck chứa id trống")
+			break
+	for relic_id in starting_relics:
+		if relic_id.is_empty() or starting_relics.count(relic_id) > 1:
+			errors.append("starting_relics chứa id trống hoặc trùng")
 			break
 	return errors

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/data/encounter_data.gd" id="1_j0cu2"]
+
+[resource]
+script = ExtResource("1_j0cu2")
+id = &"easy_spiker"
+enemy_ids = Array[StringName]([&"spiker"])

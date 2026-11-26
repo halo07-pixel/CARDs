@@ -64,3 +64,17 @@ func test_warrior_starting_deck_only_uses_existing_cards() -> void:
 	var warrior := load(WARRIOR_PATH) as CharacterData
 	var cards := CardRegistry.load_from_dir("res://data/cards")
 	assert_eq(cards.missing_ids(warrior.starting_deck), [] as Array[StringName])
+
+
+func test_starting_relics_must_be_named_and_unique() -> void:
+	var data := _valid()
+	data.starting_relics = [&"anchor"] as Array[StringName]
+	assert_true(data.validate().is_empty())
+	for bad: Array in [[&""], [&"anchor", &"anchor"]]:
+		data.starting_relics.assign(bad)
+		assert_false(data.validate().is_empty(), str(bad))
+
+
+func test_shipped_warrior_starts_with_burning_blood() -> void:
+	var warrior := load(WARRIOR_PATH) as CharacterData
+	assert_eq(warrior.starting_relics, [&"burning_blood"] as Array[StringName])

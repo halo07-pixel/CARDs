@@ -7,4 +7,5 @@ script = ExtResource("1_qex7c")
 id = &"warrior"
 display_name = "Warrior"
 starting_deck = Array[StringName]([&"strike", &"strike", &"strike", &"strike", &"strike", &"defend", &"defend", &"defend", &"defend", &"bash"])
+starting_relics = Array[StringName]([&"burning_blood"])
 icon_id = &"warrior"

@@ -21,6 +21,8 @@ func _initialize() -> void:
 		deck.append(&"defend")
 	deck.append(&"bash")
 	warrior.starting_deck = deck
+	var starting_relics: Array[StringName] = [&"burning_blood"]
+	warrior.starting_relics = starting_relics
 	var errors := warrior.validate()
 	if not errors.is_empty():
 		printerr("Warrior không hợp lệ: %s" % [errors])
