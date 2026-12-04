@@ -29,6 +29,7 @@ func _initialize() -> void:
 				[_trigger(E.BATTLE_START, EffectData.create(T.APPLY_STATUS, 3, G.SELF, 1, &"thorns"))], {}),
 		_make(&"energy_crystal", "Energy Crystal", "Gain 1 additional Energy each turn.", R.BOSS, &"",
 				[], {"max_energy_bonus": 1}),
+		_make(&"heart_locket", "Heart Locket", "Raise your Max HP by 7.", R.COMMON, &"", [], {"max_hp_bonus": 7}),
 		_make(&"wide_lens", "Wide Lens", "Draw 1 additional card each turn.", R.UNCOMMON, &"",
 				[], {"draw_per_turn_bonus": 1}),
 	]

@@ -138,3 +138,13 @@ func test_from_dict_rejects_being_inside_a_room_with_no_path() -> void:
 	var data := _busy_run().to_dict()
 	data["path"] = []
 	assert_true(RunData.from_dict(data) == null)
+
+
+func test_gain_max_hp_raises_both_values_and_rejects_non_positive() -> void:
+	var run := Factory.run()
+	run.change_hp(-30)
+	assert_true(run.gain_max_hp(7))
+	assert_eq([run.hp, run.max_hp], [57, 87])
+	assert_false(run.gain_max_hp(0))
+	assert_false(run.gain_max_hp(-3))
+	assert_eq([run.hp, run.max_hp], [57, 87])

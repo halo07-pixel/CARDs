@@ -127,7 +127,7 @@ func test_treasure_gives_an_unowned_relic_without_gold() -> void:
 		assert_true(reward.card_choices.is_empty() and reward.potion_id.is_empty())
 		seen[reward.relic_id] = true
 	assert_false(seen.has(&"energy_crystal"), "relic boss không rơi từ rương")
-	assert_eq(seen.size(), 7, str(seen.keys()))
+	assert_eq(seen.size(), 8, str(seen.keys()))
 
 
 func test_treasure_turns_into_gold_when_every_relic_is_owned() -> void:

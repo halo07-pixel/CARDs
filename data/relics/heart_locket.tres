@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/relic_data.gd" id="1_l1obv"]
+[ext_resource type="Script" path="res://src/data/trigger_data.gd" id="2_dncfq"]
+
+[resource]
+script = ExtResource("1_l1obv")
+id = &"heart_locket"
+display_name = "Heart Locket"
+description = "Raise your Max HP by 7."
+icon_id = &"heart_locket"
+max_hp_bonus = 7

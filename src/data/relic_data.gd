@@ -1,8 +1,8 @@
 class_name RelicData
 extends Resource
 ## Định nghĩa một relic (dữ liệu thuần). Relic mang trigger (dùng lại hệ thống sự kiện của status)
-## và/hoặc bonus tĩnh áp vào cấu hình trận. Hiệu ứng "khi nhặt" (vd. +máu tối đa vĩnh viễn) thuộc
-## tầng run (Giai đoạn 4), KHÔNG nằm ở đây.
+## và/hoặc bonus tĩnh áp vào cấu hình trận, và/hoặc bonus máu tối đa nhận MỘT LẦN khi nhặt (tầng run áp dụng,
+## xem RunController).
 ## LƯU Ý: enum lưu dạng số nguyên trong .tres -> giá trị mới luôn thêm vào CUỐI.
 
 enum Rarity { STARTER, COMMON, UNCOMMON, RARE, BOSS, SHOP }
@@ -16,6 +16,7 @@ enum Rarity { STARTER, COMMON, UNCOMMON, RARE, BOSS, SHOP }
 @export var triggers: Array[TriggerData] = []
 @export var max_energy_bonus: int = 0       ## cộng vào năng lượng tối đa mỗi lượt
 @export var draw_per_turn_bonus: int = 0    ## cộng vào số thẻ rút mỗi lượt
+@export var max_hp_bonus: int = 0          ## máu tối đa (và máu hiện tại) tăng một lần khi nhặt
 
 
 func has_static_bonus() -> bool:
@@ -33,8 +34,10 @@ func validate() -> Array[String]:
 		errors.append("max_energy_bonus không được âm (hiện %d)" % max_energy_bonus)
 	if draw_per_turn_bonus < 0:
 		errors.append("draw_per_turn_bonus không được âm (hiện %d)" % draw_per_turn_bonus)
-	if triggers.is_empty() and not has_static_bonus():
-		errors.append("relic phải có ít nhất một trigger hoặc một bonus tĩnh")
+	if max_hp_bonus < 0:
+		errors.append("max_hp_bonus không được âm (hiện %d)" % max_hp_bonus)
+	if triggers.is_empty() and not has_static_bonus() and max_hp_bonus <= 0:
+		errors.append("relic phải có ít nhất một trigger, một bonus tĩnh hoặc max_hp_bonus")
 	for i in triggers.size():
 		var trigger := triggers[i]
 		if trigger == null:

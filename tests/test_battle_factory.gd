@@ -163,3 +163,24 @@ func test_slot_count_is_configurable() -> void:
 	var four := [&"fire_potion", &"block_potion", &"swift_potion", &"weak_potion"]
 	assert_eq(_create_with_potions(four, potions, 4).potions.count(), 4)
 	assert_eq(_create_with_potions([], potions, 5).potions.capacity, 5, "không có potion vẫn có dây rỗng đủ ô")
+
+
+func test_player_can_use_a_run_specific_max_hp() -> void:
+	var healthy := BattleFactory.create_player(_warrior, -1, 90)
+	assert_eq([healthy.hp, healthy.max_hp], [90, 90])
+	var hurt := BattleFactory.create_player(_warrior, 20, 90)
+	assert_eq([hurt.hp, hurt.max_hp], [20, 90])
+	var capped := BattleFactory.create_player(_warrior, 200, 90)
+	assert_eq(capped.hp, 90)
+	assert_eq(BattleFactory.create_player(_warrior).max_hp, 80, "không truyền thì lấy máu nhân vật")
+
+
+func test_game_data_factory_passes_hp_and_potion_slots_through() -> void:
+	var data := GameData.load_default()
+	var controller := BattleFactory.create_from_game_data(_warrior, _warrior.starting_deck, [&"slime"] as Array[StringName],
+			data, 1, [] as Array[StringName], [&"fire_potion"] as Array[StringName], 33, 0, 95, 5)
+	assert_eq([controller.player.hp, controller.player.max_hp], [33, 95])
+	assert_eq(controller.potions.capacity, 5)
+	assert_eq(controller.potions.count(), 1)
+	var plain := BattleFactory.create_from_game_data(_warrior, _warrior.starting_deck, [&"slime"] as Array[StringName], data)
+	assert_eq([plain.player.hp, plain.player.max_hp, plain.potions.capacity], [80, 80, PotionBelt.DEFAULT_SLOTS])

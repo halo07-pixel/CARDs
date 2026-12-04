@@ -154,7 +154,7 @@ func take_relic() -> bool:
 		return _reject(REJECT_WRONG_PHASE)
 	if reward.relic_id.is_empty():
 		return _reject(REJECT_NOTHING_TO_TAKE)
-	run.add_relic(reward.relic_id)
+	_gain_relic(reward.relic_id)
 	reward.relic_id = &""
 	changed.emit()
 	return true
@@ -214,7 +214,11 @@ func buy_card(index: int) -> bool:
 func buy_relic(index: int) -> bool:
 	if phase != Phase.SHOP:
 		return _reject(REJECT_WRONG_PHASE)
-	return _apply_shop(Shop.buy_relic(run, shop, index))
+	var owned := run.relics.size()
+	var accepted := _apply_shop(Shop.buy_relic(run, shop, index))
+	if accepted:
+		_apply_pickup_bonus(run.relics[owned])
+	return accepted
 
 
 func buy_potion(index: int) -> bool:
@@ -240,6 +244,16 @@ func leave_room() -> bool:
 		return _reject(REJECT_WRONG_PHASE)
 	_complete_room()
 	return true
+
+
+## Nhận relic từ thưởng: thêm vào run rồi áp bonus "khi nhặt".
+func _gain_relic(relic_id: StringName) -> void:
+	if run.add_relic(relic_id):
+		_apply_pickup_bonus(relic_id)
+
+
+func _apply_pickup_bonus(relic_id: StringName) -> void:
+	run.gain_max_hp(_data.relics.get_relic(relic_id).max_hp_bonus)
 
 
 func _open_room() -> void:

@@ -66,7 +66,7 @@ func test_new_enum_values_keep_old_numbers() -> void:
 
 func test_starter_relics_are_valid_and_have_designed_values() -> void:
 	var registry := RelicRegistry.load_from_dir(RELIC_DIR)
-	assert_eq(registry.size(), 10, "10 relic mẫu (file lỗi/trùng id sẽ bị loại)")
+	assert_eq(registry.size(), 11, "11 relic mẫu (file lỗi/trùng id sẽ bị loại)")
 	for id in registry.all_ids():
 		assert_eq(registry.get_relic(id).validate(), [] as Array[String], String(id))
 	var blood := registry.get_relic(&"burning_blood")
@@ -116,3 +116,14 @@ func test_resolve_keeps_order_and_returns_nothing_for_unknown_ids() -> void:
 	assert_eq(registry.missing_ids(dupes), [&"ghost", &"phantom"] as Array[StringName])
 	var none: Array[StringName] = []
 	assert_eq(registry.resolve(none).size(), 0)
+
+
+func test_max_hp_bonus_alone_makes_a_valid_relic_but_must_not_be_negative() -> void:
+	assert_eq(_relic(&"locket", [], {"max_hp_bonus": 7}).validate(), [] as Array[String])
+	assert_false(_relic(&"bad", [_block_trigger()], {"max_hp_bonus": -1}).validate().is_empty())
+	assert_false(_relic(&"empty", [], {"max_hp_bonus": 0}).validate().is_empty(), "không có gì để làm")
+	assert_false(_relic(&"empty2").has_static_bonus(), "max_hp_bonus không phải bonus trận")
+
+
+func test_heart_locket_is_shipped_with_seven_max_hp() -> void:
+	assert_eq((load("res://data/relics/heart_locket.tres") as RelicData).max_hp_bonus, 7)

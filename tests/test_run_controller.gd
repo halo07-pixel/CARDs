@@ -334,3 +334,39 @@ func test_create_rejects_an_encounter_with_an_unknown_enemy() -> void:
 	broken.enemy_ids = [&"dragon"] as Array[StringName]
 	data.encounters.register(broken)
 	assert_true(RunController.create(Factory.run(), data) == null)
+
+
+func _locket_run() -> RunData:
+	var run := Factory.run()
+	run.hp = 50
+	return run
+
+
+func test_relic_reward_applies_its_max_hp_bonus_once() -> void:
+	var c := _in(RoomType.Kind.TREASURE, _locket_run())
+	c.reward.relic_id = &"heart_locket"
+	assert_true(c.take_relic())
+	assert_eq([c.run.hp, c.run.max_hp], [57, 87])
+	assert_true(c.run.relics.has(&"heart_locket"))
+	_assert_rejected(c, c.take_relic, RunController.REJECT_NOTHING_TO_TAKE)
+	assert_eq(c.run.max_hp, 87)
+
+
+func test_relic_without_bonus_leaves_hp_alone() -> void:
+	var c := _in(RoomType.Kind.TREASURE, _locket_run())
+	c.reward.relic_id = &"anchor"
+	c.take_relic()
+	assert_eq([c.run.hp, c.run.max_hp], [50, 80])
+
+
+func test_bought_relic_applies_its_max_hp_bonus() -> void:
+	var run := _locket_run()
+	run.gold = 5000
+	var c := _in(RoomType.Kind.SHOP, run)
+	c.shop.relics[0].id = &"heart_locket"
+	assert_true(c.buy_relic(0))
+	assert_eq([run.hp, run.max_hp], [57, 87])
+	assert_eq(run.relics.back(), &"heart_locket")
+	c.run.gold = 0
+	_assert_rejected(c, c.buy_relic.bind(1), Shop.REJECT_NOT_ENOUGH_GOLD)
+	assert_eq(run.max_hp, 87, "mua thất bại không được cộng máu")

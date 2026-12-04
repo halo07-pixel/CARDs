@@ -5,10 +5,12 @@ extends RefCounted
 
 
 ## Combatant cho người chơi. current_hp < 0 = đầy máu; ngược lại giới hạn trong [0, max_hp].
-static func create_player(character: CharacterData, current_hp: int = -1) -> Combatant:
-	var player := Combatant.create(character.id, character.display_name, character.max_hp)
-	if player != null and current_hp >= 0 and current_hp < character.max_hp:
-		player.lose_hp(character.max_hp - current_hp)
+## max_hp < 0 = lấy máu tối đa của nhân vật; lượt chạy truyền máu tối đa riêng của nó.
+static func create_player(character: CharacterData, current_hp: int = -1, max_hp: int = -1) -> Combatant:
+	var limit := character.max_hp if max_hp < 0 else max_hp
+	var player := Combatant.create(character.id, character.display_name, limit)
+	if player != null and current_hp >= 0 and current_hp < limit:
+		player.lose_hp(limit - current_hp)
 	return player
 
 
@@ -17,15 +19,16 @@ static func create_player(character: CharacterData, current_hp: int = -1) -> Com
 static func create_from_game_data(character: CharacterData, deck_ids: Array[StringName],
 		enemy_ids: Array[StringName], game_data: GameData, seed_value: int = 1,
 		relic_ids: Array[StringName] = [], potion_ids: Array[StringName] = [],
-		current_hp: int = -1, turn_cap: int = 0) -> BattleController:
+		current_hp: int = -1, turn_cap: int = 0, max_hp: int = -1,
+		potion_slots: int = PotionBelt.DEFAULT_SLOTS) -> BattleController:
 	if game_data == null or character == null:
 		push_error("BattleFactory.create_from_game_data: thiếu character/game_data")
 		return null
-	var player := create_player(character, current_hp)
+	var player := create_player(character, current_hp, max_hp)
 	if player == null:
 		return null
 	return create(character, player, deck_ids, enemy_ids, game_data.cards, game_data.enemies, game_data.statuses,
-			seed_value, turn_cap, relic_ids, game_data.relics, potion_ids, game_data.potions)
+			seed_value, turn_cap, relic_ids, game_data.relics, potion_ids, game_data.potions, potion_slots)
 
 
 ## Trả null (kèm log) nếu thiếu dữ liệu: id thẻ/quái không tồn tại, registry null, nhân vật lỗi...

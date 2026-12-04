@@ -46,6 +46,15 @@ func change_hp(delta: int) -> void:
 	hp = clampi(hp + delta, 0, max_hp)
 
 
+## Tăng máu tối đa vĩnh viễn; máu hiện tại tăng bằng đúng lượng đó. Từ chối số không dương.
+func gain_max_hp(amount: int) -> bool:
+	if amount <= 0:
+		return false
+	max_hp += amount
+	hp += amount
+	return true
+
+
 func change_gold(delta: int) -> bool:
 	if gold + delta < 0:
 		return false
