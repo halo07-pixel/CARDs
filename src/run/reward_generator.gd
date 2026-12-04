@@ -1,7 +1,7 @@
 class_name RewardGenerator
 extends RefCounted
 ## Sinh phần thưởng từ dữ liệu game theo luật trong RunConfig. Không sửa RunData: chỉ đọc (nhân vật, relic đã có).
-## Mọi danh sách ứng viên được sắp theo id trước khi bốc -> cùng RNG cho cùng kết quả.
+## Ứng viên lấy từ LootPool (thứ tự ổn định) -> cùng RNG cho cùng kết quả.
 
 var _data: GameData
 var _config: RunConfig
@@ -18,7 +18,7 @@ func for_combat(run: RunData, kind: RoomType.Kind, rng: RandomNumberGenerator) -
 	reward.gold = _roll_gold(_config.gold_range(kind), rng)
 	reward.card_choices = _roll_cards(run, _config.card_weights[kind], rng)
 	if rng.randf() < _config.potion_chance:
-		reward.potion_id = RarityRoll.take(_potion_buckets(), _config.potion_weights, rng)
+		reward.potion_id = RarityRoll.take(LootPool.potions(_data), _config.potion_weights, rng)
 	if kind == RoomType.Kind.ELITE:
 		reward.relic_id = _roll_relic(run, rng)
 	return reward
@@ -37,14 +37,9 @@ func _roll_gold(range_value: Vector2i, rng: RandomNumberGenerator) -> int:
 	return rng.randi_range(range_value.x, range_value.y)
 
 
-## Các thẻ khác nhau; không có thẻ khởi đầu, bản nâng cấp hay thẻ của nhân vật khác.
+## Các thẻ khác nhau (ít hơn card_choices nếu hết hàng).
 func _roll_cards(run: RunData, weights: Dictionary, rng: RandomNumberGenerator) -> Array[StringName]:
-	var buckets := {}
-	for id in _sorted(_data.cards.all_ids()):
-		var card := _data.cards.get_card(id)
-		if card.is_upgrade() or card.rarity == CardData.Rarity.STARTER or not _usable_by(run, card.character_id):
-			continue
-		_put(buckets, card.rarity, id)
+	var buckets := LootPool.cards(_data, run)
 	var picked: Array[StringName] = []
 	while picked.size() < _config.card_choices:
 		var id := RarityRoll.take(buckets, weights, rng)
@@ -54,33 +49,6 @@ func _roll_cards(run: RunData, weights: Dictionary, rng: RandomNumberGenerator) 
 	return picked
 
 
-## &"" nếu không còn relic nào bốc được (relic khởi đầu, boss, shop không rơi ở đây).
+## &"" nếu không còn relic nào bốc được.
 func _roll_relic(run: RunData, rng: RandomNumberGenerator) -> StringName:
-	var buckets := {}
-	for id in _sorted(_data.relics.all_ids()):
-		var relic := _data.relics.get_relic(id)
-		if _config.relic_weights.has(relic.rarity) and not run.relics.has(id) and _usable_by(run, relic.character_id):
-			_put(buckets, relic.rarity, id)
-	return RarityRoll.take(buckets, _config.relic_weights, rng)
-
-
-func _potion_buckets() -> Dictionary:
-	var buckets := {}
-	for id in _sorted(_data.potions.all_ids()):
-		_put(buckets, _data.potions.get_potion(id).rarity, id)
-	return buckets
-
-
-static func _usable_by(run: RunData, owner_id: StringName) -> bool:
-	return owner_id.is_empty() or owner_id == run.character_id
-
-
-static func _put(buckets: Dictionary, rarity: int, id: StringName) -> void:
-	if not buckets.has(rarity):
-		buckets[rarity] = []
-	buckets[rarity].append(id)
-
-
-static func _sorted(ids: Array[StringName]) -> Array[StringName]:
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	return ids
+	return RarityRoll.take(LootPool.relics(_data, run, _config.relic_weights), _config.relic_weights, rng)

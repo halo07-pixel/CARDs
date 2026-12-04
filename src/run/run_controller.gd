@@ -16,6 +16,7 @@ enum Phase { MAP, COMBAT, REWARD, CAMPFIRE, SHOP, EVENT, WON, LOST }
 const ACT_STRIDE := 1000  ## chỉ số luồng RNG = act * ACT_STRIDE + id nút (id nút luôn < ACT_STRIDE)
 const STREAM_ENCOUNTER := &"encounter"
 const STREAM_REWARD := &"reward"
+const STREAM_SHOP := &"shop"
 
 const REJECT_WRONG_PHASE := &"wrong_phase"
 const REJECT_UNREACHABLE := &"unreachable_node"
@@ -29,11 +30,13 @@ var map: RunMap
 var phase: Phase = Phase.MAP
 var encounter: EncounterData = null  ## chỉ khác null ở pha COMBAT
 var reward: RunReward = null  ## chỉ khác null ở pha REWARD
+var shop: ShopInventory = null  ## chỉ khác null ở pha SHOP
 
 var _data: GameData
 var _config: RunConfig
 var _map_config: MapConfig
 var _rewards: RewardGenerator
+var _shops: ShopGenerator
 
 
 ## Null (kèm log) nếu dữ liệu game/cấu hình thiếu hoặc `p_run` không khớp (id lạ, đường đi sai bản đồ).
@@ -50,6 +53,7 @@ static func create(p_run: RunData, data: GameData, config: RunConfig = null,
 	controller.run = p_run
 	controller._data = data
 	controller._rewards = RewardGenerator.new(data, controller._config)
+	controller._shops = ShopGenerator.new(data, controller._config)
 	controller.map = MapGenerator.generate(p_run.seed_value, p_run.act, controller._map_config)
 	if not controller._is_path_valid():
 		push_error("RunController.create: đường đi không khớp bản đồ")
@@ -200,7 +204,37 @@ func upgradable_cards() -> Array[int]:
 	return Campfire.upgradable_indices(run, _data.cards)
 
 
-## Rời cửa hàng (mốc 4.2b thêm mua bán) hoặc sự kiện (nội dung ở mốc 4.4).
+## Cửa hàng: mua món thứ `index` trong shop.cards / shop.relics / shop.potions.
+func buy_card(index: int) -> bool:
+	if phase != Phase.SHOP:
+		return _reject(REJECT_WRONG_PHASE)
+	return _apply_shop(Shop.buy_card(run, shop, index))
+
+
+func buy_relic(index: int) -> bool:
+	if phase != Phase.SHOP:
+		return _reject(REJECT_WRONG_PHASE)
+	return _apply_shop(Shop.buy_relic(run, shop, index))
+
+
+func buy_potion(index: int) -> bool:
+	if phase != Phase.SHOP:
+		return _reject(REJECT_WRONG_PHASE)
+	return _apply_shop(Shop.buy_potion(run, shop, index))
+
+
+## Cửa hàng: trả tiền xóa thẻ ở vị trí `deck_index` (một lần mỗi lần ghé).
+func remove_card(deck_index: int) -> bool:
+	if phase != Phase.SHOP:
+		return _reject(REJECT_WRONG_PHASE)
+	return _apply_shop(Shop.remove_card(run, shop, _config, deck_index))
+
+
+func removal_price() -> int:
+	return Shop.removal_price(run, _config)
+
+
+## Rời cửa hàng hoặc sự kiện (nội dung sự kiện ở mốc 4.4).
 func leave_room() -> bool:
 	if phase != Phase.SHOP and phase != Phase.EVENT:
 		return _reject(REJECT_WRONG_PHASE)
@@ -220,6 +254,7 @@ func _open_room() -> void:
 		RoomType.Kind.CAMPFIRE:
 			_set_phase(Phase.CAMPFIRE)
 		RoomType.Kind.SHOP:
+			shop = _shops.generate(run, _room_rng(STREAM_SHOP))
 			_set_phase(Phase.SHOP)
 		RoomType.Kind.EVENT:
 			_set_phase(Phase.EVENT)
@@ -237,6 +272,7 @@ func _resume() -> void:
 
 func _complete_room() -> void:
 	run.room_cleared = true
+	shop = null
 	_set_phase(Phase.MAP)
 	changed.emit()
 
@@ -260,6 +296,14 @@ func _room_rng(stream: StringName) -> RandomNumberGenerator:
 func _set_phase(next: Phase) -> void:
 	phase = next
 	phase_changed.emit(next)
+
+
+## `reason` rỗng = giao dịch đã thực hiện.
+func _apply_shop(reason: StringName) -> bool:
+	if not reason.is_empty():
+		return _reject(reason)
+	changed.emit()
+	return true
 
 
 func _reject(reason: StringName) -> bool:

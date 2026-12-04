@@ -229,7 +229,7 @@ func test_campfire_rest_or_upgrade_completes_the_room() -> void:
 	assert_eq(smith.phase, RunController.Phase.MAP)
 
 
-func test_shop_and_event_can_only_be_left_for_now() -> void:
+func test_shop_and_event_can_be_left() -> void:
 	for kind: RoomType.Kind in [RoomType.Kind.SHOP, RoomType.Kind.EVENT]:
 		var controller := _in(kind)
 		var expected := RunController.Phase.SHOP if kind == RoomType.Kind.SHOP else RunController.Phase.EVENT

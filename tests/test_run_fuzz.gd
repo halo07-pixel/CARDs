@@ -41,8 +41,26 @@ func _step(c: RunController, rng: RandomNumberGenerator) -> bool:
 			if cards.is_empty() or rng.randf() < 0.5:
 				return c.rest()
 			return c.upgrade_card(cards[_pick(rng, cards.size())])
+		RunController.Phase.SHOP:
+			return _shop_step(c, rng)
 		_:
 			return c.leave_room()
+
+
+## Một hành động hợp lệ ngẫu nhiên trong cửa hàng (kể cả rời đi).
+func _shop_step(c: RunController, rng: RandomNumberGenerator) -> bool:
+	var actions: Array[Callable] = []
+	var shelves := [[c.shop.cards, c.buy_card], [c.shop.relics, c.buy_relic], [c.shop.potions, c.buy_potion]]
+	for shelf: Array in shelves:
+		for index in shelf[0].size():
+			var item: ShopItem = shelf[0][index]
+			if not item.sold and item.price <= c.run.gold \
+					and (shelf[0] != c.shop.potions or c.run.has_free_potion_slot()):
+				actions.append(shelf[1].bind(index))
+	if not c.shop.removal_used and c.removal_price() <= c.run.gold and c.run.deck.size() > 1:
+		actions.append(c.remove_card.bind(_pick(rng, c.run.deck.size())))
+	actions.append(c.leave_room)
+	return actions[_pick(rng, actions.size())].call()
 
 
 func _problems(c: RunController) -> Array[String]:
@@ -61,6 +79,8 @@ func _problems(c: RunController) -> Array[String]:
 		found.append("encounter lệch pha")
 	if (c.reward != null) != (c.phase == RunController.Phase.REWARD):
 		found.append("reward lệch pha")
+	if (c.shop != null) != (c.phase == RunController.Phase.SHOP):
+		found.append("shop lệch pha")
 	if c.phase == RunController.Phase.MAP and c.available_nodes().is_empty():
 		found.append("kẹt trên bản đồ")
 	if RunData.from_dict(run.to_dict()) == null:

@@ -11,6 +11,25 @@ var treasure_fallback_gold := Vector2i(40, 60)  ## khi đã sở hữu hết rel
 var card_choices: int = 3
 var potion_chance: float = 0.4
 var rest_heal_ratio: float = 0.3
+## Cửa hàng: số món mỗi loại và giá theo độ hiếm.
+var shop_cards: int = 5
+var shop_relics: int = 3
+var shop_potions: int = 3
+var shop_card_price_variance: float = 0.1  ## giá thẻ dao động quanh giá gốc (0.1 = ±10%)
+var shop_card_weights: Dictionary = {
+	CardData.Rarity.COMMON: 55.0, CardData.Rarity.UNCOMMON: 35.0, CardData.Rarity.RARE: 10.0,
+}
+var card_prices: Dictionary = {
+	CardData.Rarity.COMMON: 50, CardData.Rarity.UNCOMMON: 75, CardData.Rarity.RARE: 150,
+}
+var relic_prices: Dictionary = {
+	RelicData.Rarity.COMMON: 150, RelicData.Rarity.UNCOMMON: 250, RelicData.Rarity.RARE: 300,
+}
+var potion_prices: Dictionary = {
+	PotionData.Rarity.COMMON: 50, PotionData.Rarity.UNCOMMON: 75, PotionData.Rarity.RARE: 100,
+}
+var removal_base_price: int = 75
+var removal_price_step: int = 25  ## cộng thêm sau mỗi lần đã xóa thẻ trong run
 ## Trọng số độ hiếm thẻ thưởng theo loại phòng.
 var card_weights: Dictionary = {
 	RoomType.Kind.MONSTER: {CardData.Rarity.COMMON: 60.0, CardData.Rarity.UNCOMMON: 37.0, CardData.Rarity.RARE: 3.0},
@@ -59,6 +78,28 @@ func validate() -> Array[String]:
 		problems.append("relic_weights không hợp lệ")
 	if not _has_positive_weights(potion_weights):
 		problems.append("potion_weights không hợp lệ")
+	problems.append_array(_shop_problems())
+	return problems
+
+
+func _shop_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if shop_cards < 0 or shop_relics < 0 or shop_potions < 0:
+		problems.append("số món trong cửa hàng không được âm")
+	if shop_card_price_variance < 0.0 or shop_card_price_variance >= 1.0:
+		problems.append("shop_card_price_variance phải trong [0, 1)")
+	if removal_base_price < 0 or removal_price_step < 0:
+		problems.append("giá xóa thẻ không được âm")
+	if not _has_positive_weights(shop_card_weights):
+		problems.append("shop_card_weights không hợp lệ")
+	for entry: Array in [["card_prices", card_prices, [shop_card_weights]],
+			["relic_prices", relic_prices, [relic_weights]], ["potion_prices", potion_prices, [potion_weights]]]:
+		var prices: Dictionary = entry[1]
+		for weights: Dictionary in entry[2]:
+			if not prices.has_all(weights.keys()):
+				problems.append("%s thiếu giá cho một độ hiếm có thể ra" % entry[0])
+		if prices.values().any(func(price: int) -> bool: return price <= 0):
+			problems.append("%s có giá <= 0" % entry[0])
 	return problems
 
 
