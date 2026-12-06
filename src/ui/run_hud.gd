@@ -1,0 +1,69 @@
+class_name RunHud
+extends PanelContainer
+## Thanh trên cùng của lượt chạy: tên nhân vật, máu, vàng, tầng, potion, bộ bài và relic. Chỉ hiển thị.
+
+const HEIGHT := 110.0
+const FONT_SIZE := 30
+const HP_COLOR := Color("ff7b7b")
+const GOLD_COLOR := Color("ffd27a")
+const SEPARATION := 40
+const RELIC_SEPARATION := 6
+
+var name_label: Label
+var hp_label: Label
+var gold_label: Label
+var floor_label: Label
+var potion_label: Label
+var deck_label: Label
+var relic_row: HBoxContainer
+
+
+func _init() -> void:
+	custom_minimum_size = Vector2(0, HEIGHT)
+	set_anchors_preset(Control.PRESET_TOP_WIDE)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", SEPARATION)
+	margin.add_child(row)
+	name_label = _label(row, Color.WHITE)
+	hp_label = _label(row, HP_COLOR)
+	gold_label = _label(row, GOLD_COLOR)
+	floor_label = _label(row, Color.WHITE)
+	potion_label = _label(row, Color.WHITE)
+	deck_label = _label(row, Color.WHITE)
+	relic_row = HBoxContainer.new()
+	relic_row.add_theme_constant_override("separation", RELIC_SEPARATION)
+	row.add_child(relic_row)
+
+
+## `floors` = số tầng của bản đồ kể cả boss (để hiện "Floor 3/16").
+func show_run(run: RunData, character_name: String, relics: Array[RelicData], floors: int) -> void:
+	name_label.text = character_name
+	hp_label.text = "HP %d/%d" % [run.hp, run.max_hp]
+	gold_label.text = "Gold %d" % run.gold
+	floor_label.text = "Act %d  Floor %d/%d" % [run.act, maxi(run.floor_index() + 1, 0), floors]
+	potion_label.text = "Potions %d/%d" % [run.potions.size(), run.potion_slots]
+	deck_label.text = "Deck %d" % run.deck.size()
+	_show_relics(relics)
+
+
+func _show_relics(relics: Array[RelicData]) -> void:
+	for child in relic_row.get_children():
+		relic_row.remove_child(child)
+		child.free()
+	for view in RelicView.build_all(relics):
+		var icon := RelicIconUI.new()
+		icon.show_view(view)
+		relic_row.add_child(icon)
+
+
+func _label(parent: Control, color: Color) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", FONT_SIZE)
+	label.add_theme_color_override("font_color", color)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(label)
+	return label
