@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/event_choice.gd" id="1_5c5cd"]
+[ext_resource type="Script" path="res://src/data/event_outcome.gd" id="2_sdmmy"]
+[ext_resource type="Script" path="res://src/data/event_data.gd" id="3_2457p"]
+
+[sub_resource type="Resource" id="Resource_g0ku8"]
+script = ExtResource("2_sdmmy")
+kind = 7
+
+[sub_resource type="Resource" id="Resource_eqoh7"]
+script = ExtResource("1_5c5cd")
+label = "Hone a random card"
+result_text = "He works in silence. One of your cards comes back keener."
+outcomes = Array[ExtResource("2_sdmmy")]([SubResource("Resource_g0ku8")])
+
+[sub_resource type="Resource" id="Resource_r8ih4"]
+script = ExtResource("2_sdmmy")
+amount = 60
+
+[sub_resource type="Resource" id="Resource_mp4jm"]
+script = ExtResource("1_5c5cd")
+label = "Sell him a spare edge (+60 gold)"
+result_text = "He counts out the coins without looking up."
+outcomes = Array[ExtResource("2_sdmmy")]([SubResource("Resource_r8ih4")])
+
+[sub_resource type="Resource" id="Resource_tu7nx"]
+script = ExtResource("1_5c5cd")
+label = "Leave"
+result_text = "The hermit shrugs and returns to his work."
+
+[resource]
+script = ExtResource("3_2457p")
+id = &"hermits_whetstone"
+title = "Hermit's Whetstone"
+description = "A hermit sharpens a blade by his fire. \"I can hone one of your cards, or buy the spare edge off you.\""
+choices = Array[ExtResource("1_5c5cd")]([SubResource("Resource_eqoh7"), SubResource("Resource_mp4jm"), SubResource("Resource_tu7nx")])

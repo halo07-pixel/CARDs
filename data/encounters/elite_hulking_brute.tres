@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/data/encounter_data.gd" id="1_jcfc4"]
+
+[resource]
+script = ExtResource("1_jcfc4")
+id = &"elite_hulking_brute"
+pool = 2
+enemy_ids = Array[StringName]([&"hulking_brute"])

@@ -15,6 +15,8 @@ func _initialize() -> void:
 	ok = _save(_acolyte()) and ok
 	ok = _save(_spiker()) and ok
 	ok = _save(_toxic_slug()) and ok
+	ok = _save(_hulking_brute()) and ok
+	ok = _save(_slime_warlord()) and ok
 	quit(0 if ok else 1)
 
 
@@ -60,6 +62,32 @@ func _toxic_slug() -> EnemyData:
 	var data := _enemy(&"toxic_slug", "Toxic Slug", 20, EnemyData.PatternKind.WEIGHTED, [spit, tackle], [])
 	data.opening_move_id = &"spit"
 	return data
+
+
+## ELITE Act 1: gồng giáp, đòn nặng, rồi đòn ba nhịp; lặp.
+func _hulking_brute() -> EnemyData:
+	var brace := _move(&"brace", "Brace", [EffectData.create(T.BLOCK, 12, G.SELF)])
+	var smash := _move(&"smash", "Smash", [EffectData.create(T.DAMAGE, 20, G.TARGET_ENEMY)])
+	var flurry := _move(&"flurry", "Flurry", [EffectData.create(T.DAMAGE, 6, G.TARGET_ENEMY, 3)])
+	var order: Array[StringName] = [&"brace", &"smash", &"flurry"]
+	return _enemy(&"hulking_brute", "Hulking Brute", 115, EnemyData.PatternKind.SEQUENCE, [brace, smash, flurry], order)
+
+
+## BOSS Act 1: làm yếu người chơi, chém nặng, củng cố giáp kèm Strength (đồng hồ ép đánh nhanh), đòn ba nhịp.
+func _slime_warlord() -> EnemyData:
+	var intimidate := _move(&"intimidate", "Intimidate", [
+		EffectData.create(T.APPLY_STATUS, 2, G.TARGET_ENEMY, 1, &"weak"),
+		EffectData.create(T.APPLY_STATUS, 1, G.TARGET_ENEMY, 1, &"vulnerable"),
+	])
+	var cleave := _move(&"cleave", "Cleave", [EffectData.create(T.DAMAGE, 15, G.TARGET_ENEMY)])
+	var fortify := _move(&"fortify", "Fortify", [
+		EffectData.create(T.BLOCK, 14, G.SELF),
+		EffectData.create(T.APPLY_STATUS, 1, G.SELF, 1, &"strength"),
+	])
+	var frenzy := _move(&"frenzy", "Frenzy", [EffectData.create(T.DAMAGE, 5, G.TARGET_ENEMY, 3)])
+	var order: Array[StringName] = [&"intimidate", &"cleave", &"fortify", &"frenzy"]
+	return _enemy(&"slime_warlord", "Slime Warlord", 146, EnemyData.PatternKind.SEQUENCE,
+			[intimidate, cleave, fortify, frenzy], order)
 
 
 func _move(id: StringName, display_name: String, effects: Array[EffectData],

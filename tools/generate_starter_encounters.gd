@@ -1,6 +1,6 @@
 extends SceneTree
 ## Sinh các nhóm quái Act 1. Chạy: godot --headless --path . -s res://tools/generate_starter_encounters.gd
-## KHÔNG ghi đè file đã có. Nhóm ELITE/BOSS là TẠM (ghép quái thường) cho tới mốc 4.4.
+## KHÔNG ghi đè file đã có.
 
 const OUT_DIR := "res://data/encounters"
 
@@ -13,9 +13,9 @@ const ENCOUNTERS := [
 	["normal_slime_pair", EncounterData.Pool.NORMAL, [&"slime", &"slime"]],
 	["normal_goblin_slime", EncounterData.Pool.NORMAL, [&"goblin", &"slime"]],
 	["normal_spiker_slug", EncounterData.Pool.NORMAL, [&"spiker", &"toxic_slug"]],
-	["elite_placeholder_cult", EncounterData.Pool.ELITE, [&"acolyte", &"spiker"]],
-	["elite_placeholder_raiders", EncounterData.Pool.ELITE, [&"goblin", &"goblin", &"toxic_slug"]],
-	["boss_placeholder_trio", EncounterData.Pool.BOSS, [&"slime", &"goblin", &"acolyte"]],
+	["elite_hulking_brute", EncounterData.Pool.ELITE, [&"hulking_brute"]],
+	["elite_cult_pair", EncounterData.Pool.ELITE, [&"acolyte", &"acolyte", &"acolyte"]],
+	["boss_slime_warlord", EncounterData.Pool.BOSS, [&"slime_warlord"]],
 ]
 
 

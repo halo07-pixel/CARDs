@@ -17,6 +17,8 @@ const ACT_STRIDE := 1000  ## chỉ số luồng RNG = act * ACT_STRIDE + id nút
 const STREAM_ENCOUNTER := &"encounter"
 const STREAM_REWARD := &"reward"
 const STREAM_SHOP := &"shop"
+const STREAM_EVENT := &"event"  ## chọn sự kiện
+const STREAM_EVENT_ROLL := &"event_roll"  ## phần ngẫu nhiên khi áp hệ quả (tách riêng để không lệ thuộc việc chọn)
 
 const REJECT_WRONG_PHASE := &"wrong_phase"
 const REJECT_UNREACHABLE := &"unreachable_node"
@@ -31,12 +33,15 @@ var phase: Phase = Phase.MAP
 var encounter: EncounterData = null  ## chỉ khác null ở pha COMBAT
 var reward: RunReward = null  ## chỉ khác null ở pha REWARD
 var shop: ShopInventory = null  ## chỉ khác null ở pha SHOP
+var event: EventData = null  ## chỉ khác null ở pha EVENT
+var event_result: String = ""  ## văn bản kết quả sau khi chọn; rỗng = chưa chọn (được rời đi khi đã chọn)
 
 var _data: GameData
 var _config: RunConfig
 var _map_config: MapConfig
 var _rewards: RewardGenerator
 var _shops: ShopGenerator
+var _events: EventResolver
 
 
 ## Null (kèm log) nếu dữ liệu game/cấu hình thiếu hoặc `p_run` không khớp (id lạ, đường đi sai bản đồ).
@@ -54,6 +59,7 @@ static func create(p_run: RunData, data: GameData, config: RunConfig = null,
 	controller._data = data
 	controller._rewards = RewardGenerator.new(data, controller._config)
 	controller._shops = ShopGenerator.new(data, controller._config)
+	controller._events = EventResolver.new(data, controller._config)
 	controller.map = MapGenerator.generate(p_run.seed_value, p_run.act, controller._map_config)
 	if not controller._is_path_valid():
 		push_error("RunController.create: đường đi không khớp bản đồ")
@@ -238,9 +244,36 @@ func removal_price() -> int:
 	return Shop.removal_price(run, _config)
 
 
-## Rời cửa hàng hoặc sự kiện (nội dung sự kiện ở mốc 4.4).
+## Sự kiện: chọn lựa chọn thứ `index` trong event.choices (một lần). Áp hệ quả ngay; sau đó dùng leave_room().
+func choose_event_option(index: int) -> bool:
+	if phase != Phase.EVENT or not event_result.is_empty():
+		return _reject(REJECT_WRONG_PHASE)
+	if index < 0 or index >= event.choices.size():
+		return _reject(REJECT_INVALID_CHOICE)
+	var choice := event.choices[index]
+	var reason := _events.unavailable_reason(run, choice)
+	if not reason.is_empty():
+		return _reject(reason)
+	var relic_id := _events.apply(run, choice, _room_rng(STREAM_EVENT_ROLL))
+	if not relic_id.is_empty():
+		_apply_pickup_bonus(relic_id)
+	run.mark_event_seen(event.id)
+	event_result = choice.result_text
+	changed.emit()
+	return true
+
+
+## Lựa chọn thứ `index` có chọn được lúc này không (UI dùng để làm mờ nút).
+func is_event_option_available(index: int) -> bool:
+	return phase == Phase.EVENT and event_result.is_empty() and index >= 0 and index < event.choices.size() \
+			and _events.unavailable_reason(run, event.choices[index]).is_empty()
+
+
+## Rời cửa hàng, hoặc rời sự kiện (chỉ sau khi đã chọn).
 func leave_room() -> bool:
 	if phase != Phase.SHOP and phase != Phase.EVENT:
+		return _reject(REJECT_WRONG_PHASE)
+	if phase == Phase.EVENT and event_result.is_empty():
 		return _reject(REJECT_WRONG_PHASE)
 	_complete_room()
 	return true
@@ -271,6 +304,8 @@ func _open_room() -> void:
 			shop = _shops.generate(run, _room_rng(STREAM_SHOP))
 			_set_phase(Phase.SHOP)
 		RoomType.Kind.EVENT:
+			event = _pick_event()
+			event_result = ""
 			_set_phase(Phase.EVENT)
 
 
@@ -287,8 +322,19 @@ func _resume() -> void:
 func _complete_room() -> void:
 	run.room_cleared = true
 	shop = null
+	event = null
+	event_result = ""
 	_set_phase(Phase.MAP)
 	changed.emit()
+
+
+## Bốc sự kiện chưa gặp (hết thì bốc lại từ tất cả). Không sửa run: nạp lại giữa phòng ra đúng sự kiện cũ.
+func _pick_event() -> EventData:
+	var ids := _data.events.sorted_ids()
+	var fresh := ids.filter(func(id: StringName) -> bool: return not run.seen_events.has(id))
+	var pool: Array = fresh if not fresh.is_empty() else ids
+	var rng := _room_rng(STREAM_EVENT)
+	return _data.events.get_event(pool[rng.randi_range(0, pool.size() - 1)])
 
 
 func _advance_act() -> void:

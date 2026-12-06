@@ -60,14 +60,14 @@ func test_pool_for_room_and_floor() -> void:
 
 func test_pick_never_repeats_the_previous_encounter_when_there_is_a_choice() -> void:
 	for seed_value in 200:
-		var picked := EncounterPicker.pick(_data.encounters, EncounterData.Pool.ELITE, &"elite_placeholder_cult",
+		var picked := EncounterPicker.pick(_data.encounters, EncounterData.Pool.ELITE, &"elite_cult_pair",
 				_rng(seed_value))
-		assert_eq(picked.id, &"elite_placeholder_raiders")
+		assert_eq(picked.id, &"elite_hulking_brute")
 
 
 func test_pick_repeats_only_when_it_is_the_single_option() -> void:
-	var picked := EncounterPicker.pick(_data.encounters, EncounterData.Pool.BOSS, &"boss_placeholder_trio", _rng(1))
-	assert_eq(picked.id, &"boss_placeholder_trio")
+	var picked := EncounterPicker.pick(_data.encounters, EncounterData.Pool.BOSS, &"boss_slime_warlord", _rng(1))
+	assert_eq(picked.id, &"boss_slime_warlord")
 
 
 func test_pick_reaches_every_option_and_is_reproducible() -> void:

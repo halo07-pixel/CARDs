@@ -43,8 +43,21 @@ func _step(c: RunController, rng: RandomNumberGenerator) -> bool:
 			return c.upgrade_card(cards[_pick(rng, cards.size())])
 		RunController.Phase.SHOP:
 			return _shop_step(c, rng)
+		RunController.Phase.EVENT:
+			return _event_step(c, rng)
 		_:
 			return c.leave_room()
+
+
+## Sự kiện: chọn một lựa chọn chọn được ngẫu nhiên; đã chọn rồi thì rời đi.
+func _event_step(c: RunController, rng: RandomNumberGenerator) -> bool:
+	if not c.event_result.is_empty():
+		return c.leave_room()
+	var open: Array[int] = []
+	for index in c.event.choices.size():
+		if c.is_event_option_available(index):
+			open.append(index)
+	return c.choose_event_option(open[_pick(rng, open.size())])
 
 
 ## Một hành động hợp lệ ngẫu nhiên trong cửa hàng (kể cả rời đi).
@@ -81,6 +94,8 @@ func _problems(c: RunController) -> Array[String]:
 		found.append("reward lệch pha")
 	if (c.shop != null) != (c.phase == RunController.Phase.SHOP):
 		found.append("shop lệch pha")
+	if (c.event != null) != (c.phase == RunController.Phase.EVENT):
+		found.append("event lệch pha")
 	if c.phase == RunController.Phase.MAP and c.available_nodes().is_empty():
 		found.append("kẹt trên bản đồ")
 	if RunData.from_dict(run.to_dict()) == null:

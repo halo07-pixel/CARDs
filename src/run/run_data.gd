@@ -5,10 +5,10 @@ extends RefCounted
 
 const SAVE_KEYS := [
 	"character_id", "seed_value", "act", "max_hp", "hp", "gold", "deck", "relics", "potions", "potion_slots",
-	"path", "room_cleared", "card_removals", "last_encounter",
+	"path", "room_cleared", "card_removals", "last_encounter", "seen_events",
 ]
 const INT_KEYS := ["act", "max_hp", "hp", "gold", "potion_slots", "card_removals"]
-const ID_ARRAY_KEYS := ["deck", "relics", "potions"]
+const ID_ARRAY_KEYS := ["deck", "relics", "potions", "seen_events"]
 
 var character_id: StringName = &""
 var seed_value: int = 0
@@ -24,6 +24,7 @@ var path: Array[int] = []  ## id các nút đã vào trong act hiện tại; nú
 var room_cleared: bool = true  ## false = đang ở trong phòng path.back() (nạp lại thì quay về đầu phòng đó)
 var card_removals: int = 0  ## số lần đã trả tiền xóa thẻ (cửa hàng tăng giá theo số này)
 var last_encounter: StringName = &""  ## nhóm quái vừa đánh xong, để không lặp ngay
+var seen_events: Array[StringName] = []  ## sự kiện đã gặp trong run (không lặp lại cho tới khi gặp hết)
 
 
 ## Lượt chạy mới theo nhân vật. Null (kèm log) nếu nhân vật null/không hợp lệ.
@@ -84,6 +85,15 @@ func replace_card_at(index: int, card_id: StringName) -> bool:
 	return true
 
 
+## Ghi nhận đã gặp sự kiện `event_id` (mỗi id một lần). Từ chối id rỗng.
+func mark_event_seen(event_id: StringName) -> bool:
+	if event_id.is_empty():
+		return false
+	if not seen_events.has(event_id):
+		seen_events.append(event_id)
+	return true
+
+
 func add_relic(relic_id: StringName) -> bool:
 	if relic_id.is_empty() or relics.has(relic_id):
 		return false
@@ -134,6 +144,7 @@ func to_dict() -> Dictionary:
 		"room_cleared": room_cleared,
 		"card_removals": card_removals,
 		"last_encounter": String(last_encounter),
+		"seen_events": _to_strings(seen_events),
 	}
 
 
@@ -159,6 +170,7 @@ static func from_dict(data: Dictionary) -> RunData:
 	run.room_cleared = data["room_cleared"]
 	run.card_removals = int(data["card_removals"])
 	run.last_encounter = StringName(data["last_encounter"])
+	run.seen_events = _to_ids(data["seen_events"])
 	return run
 
 

@@ -1,16 +1,16 @@
 # HANDOFF - Spire Cards (repo `halo07-pixel/CARDs`)
 
 > Tài liệu bàn giao cho session/đoạn chat mới. Đọc hết file này + `CLAUDE.md` trước khi làm bất cứ gì.
-> Cập nhật lần cuối: xong mốc **4.3** (nối run với trận đấu) trên nhánh `claude/phase-4-3-run-battle`, chờ người dùng nói "gộp". `main` có đến mốc 4.2b (`ccf3cb2`). **1250 test đạt** trên nhánh 4.3. Tiếp theo: gộp 4.3, rồi mốc 4.4 (sự kiện + elite/boss thật).
+> Cập nhật lần cuối: xong mốc **4.4** (sự kiện dữ liệu hóa + elite/boss thật Act 1) trên nhánh `claude/phase-4-4-events-bosses`, chờ người dùng nói "gộp". `main` có đến mốc 4.3 (`cb56743`). **1278 test đạt** trên nhánh 4.4. Tiếp theo: gộp 4.4, rồi mốc 4.5 (giao diện run).
 
 ## 1. TL;DR
 
 - **Dự án:** game thẻ bài roguelike kiểu *Slay the Spire*, **Godot 4.7.2 / GDScript**, 1920x1080, renderer Compatibility.
 - **Trạng thái:** **Giai đoạn 0-3 xong** (lõi chiến đấu, thẻ, status, trigger, relic, potion, X-cost, AI quái, bot/mô phỏng; UI chiến đấu đầy đủ: thẻ, quái/ý định, tay bài, kéo thả, dây potion, thanh relic, tooltip, xem pile, hiệu ứng chữ nổi/thanh máu mượt/rung/nảy, **lượt quái diễn tuần tự**, âm thanh), refactor `BattleScene` (đã tách `BattleFeedback`, `CardDragHandler`), mốc 4.0 (bộ chạy test nghiêm ngặt, hết rò rỉ). **Mốc 4.1 (sinh bản đồ, `src/run/`) xong và đã gộp.** Mô phỏng 0 vi phạm. Chơi thử: mở `scenes/battle/battle_demo.tscn` trong Godot rồi bấm F6 (có 4 relic, 3 potion, hiệu ứng và âm thanh bật).
-- **Chưa có:** màn hình trận gắn vào run (4.5; `BattleScene` dùng được ngay với `BattleController` do `RunBattle.create` trả về), sự kiện, elite/boss thật (4.4; đang dùng nhóm tạm `*_placeholder_*`), màn hình run (4.5), lưu theo phòng (4.6), menu/meta (Giai đoạn 5), nhân vật thứ hai, sprite quái, nhạc nền, màn Settings.
+- **Chưa có:** màn hình trận gắn vào run (4.5; `BattleScene` dùng được ngay với `BattleController` do `RunBattle.create` trả về), màn hình run (4.5; gồm màn sự kiện: hiện `event.title/description`, các nút `choices`, rồi `event_result` + nút Leave), lưu theo phòng (4.6), menu/meta (Giai đoạn 5), nhân vật thứ hai, sprite quái, nhạc nền, màn Settings.
 - **Đã duyệt (Giai đoạn 4):** 4.0 dọn nền (xong), 4.1 bản đồ (xong, đã gộp), 4.2 lõi run, 4.3 nối trận, 4.4 sự kiện + nội dung tối thiểu (1 elite, 1 boss), 4.5 giao diện run, 4.6 lưu/tiếp tục. **Quyết định đã chốt:** chỉ chơi Act 1 (mã hỗ trợ nhiều act, Act 2-3 để Giai đoạn 6; thắng boss = thắng run); RNG tách luồng theo lĩnh vực từ seed run (`RunRng`); lưu theo phòng, không lưu giữa trận; `RunController` nhận một `RunState` được truyền vào (không gọi thẳng autoload); nội dung game bằng tiếng Anh. Asset: tự vẽ icon SVG (CC0) + font/âm thanh Kenney CC0 từ mirror `ETdoFresh/kenney.nl` (đã đọc license từng pack) + 0x72 DungeonTileset II (CC0, người dùng tải từ itch.io vì sandbox không tải được). Ghi mọi asset vào `assets/CREDITS.md` khi nhập.
 - **Repo đúng là `halo07-pixel/CARDs` (có chữ s)**; repo `CARD` và `cad` không dùng.
-- **Việc đầu tiên của session mới:** dựng môi trường (mục 4), chạy `bash tools/run_tests.sh` (kỳ vọng 1250 trên nhánh 4.3 hoặc sau khi gộp; `main` ở 4.2b là 1227) và `bash tools/check_runner.sh`, tóm tắt 5 dòng, rồi làm theo mục 13.
+- **Việc đầu tiên của session mới:** dựng môi trường (mục 4), chạy `bash tools/run_tests.sh` (kỳ vọng 1278 trên nhánh 4.4 hoặc sau khi gộp; `main` ở 4.3 là 1250) và `bash tools/check_runner.sh`, tóm tắt 5 dòng, rồi làm theo mục 13.
 
 ## 2. Mục tiêu và phạm vi
 
@@ -56,7 +56,7 @@ unzip -oq g.zip && rm g.zip && chmod +x Godot_v4.7.2-stable_linux.x86_64 && mv G
 export PATH=$HOME/bin:$PATH
 git clone https://github.com/halo07-pixel/CARDs.git /home/claude/CARDs && cd /home/claude/CARDs   # repo public: clone không cần token
 git config user.name claude && git config user.email noreply@anthropic.com
-bash tools/run_tests.sh          # kỳ vọng: 1250 passed (main ở 4.2b: 1227) (lần đầu import tài sản nên lâu hơn)
+bash tools/run_tests.sh          # kỳ vọng: 1278 passed (main ở 4.3: 1250) (lần đầu import tài sản nên lâu hơn)
 bash tools/check_runner.sh       # tự kiểm bộ chạy test (4 ca)
 ```
 
@@ -139,6 +139,7 @@ tools/         run_tests.sh (nghiêm ngặt), check_runner.sh (tự kiểm), sim
 - Tạo: `RunController.create(run_data, game_data, config=null, map_config=null)`; null nếu dữ liệu/id/đường đi không hợp lệ.
 - Pha: `MAP, COMBAT, REWARD, CAMPFIRE, SHOP, EVENT, WON, LOST`. Rương kho báu dùng pha `REWARD`.
 - Gọi xuống: `enter_node(id)`, `finish_combat(victory, hp_left, potions_left)`, `take_gold/take_card(i)/take_potion/take_relic`, `finish_reward()`, `rest()/upgrade_card(i)`, cửa hàng `buy_card/buy_relic/buy_potion(i)`, `remove_card(deck_index)`, `removal_price()`, `leave_room()`, `discard_potion(i)`.
+- Sự kiện (4.4): ở pha EVENT đọc `event` (`EventData`: title, description, choices) và `is_event_option_available(i)` (làm mờ nút), gọi `choose_event_option(i)` MỘT lần (áp hệ quả ngay, `event_result` = văn bản kết quả), rồi `leave_room()` (bị từ chối nếu chưa chọn). Sự kiện bốc từ các id chưa có trong `run.seen_events` (hết thì bốc lại), ghi vào `seen_events` khi chọn. Mọi sự kiện có lựa chọn rời đi không hệ quả. Hệ quả: `EventOutcome.Kind` (vàng, máu, % hồi, máu tối đa, relic/potion/nâng cấp thẻ ngẫu nhiên); lựa chọn không áp được (thiếu vàng, máu <= mất máu, dây potion đầy, không còn thẻ nâng cấp) bị từ chối với lý do `EventResolver.REASON_*`. RNG: luồng `event` (chọn) và `event_roll` (ngẫu nhiên khi áp).
 - Trận (4.3): ở pha COMBAT gọi `RunBattle.create(controller, character, game_data)` -> `BattleController` (chưa bắt đầu; caller nối giao diện rồi `start_battle()`), trận xong gọi `RunBattle.report(controller, battle)`. Seed trận = `RunRng.derive(seed, "battle", act*1000 + nút)`; trận quá 60 lượt (`RunBattle.TURN_CAP`) tính là thua.
 - Đọc: `run`, `map`, `phase`, `encounter`, `reward`, `shop` (`ShopInventory`: `cards/relics/potions` là `ShopItem{id, price, sold}`, `removal_used`), `available_nodes()`, `upgradable_cards()`. Tín hiệu: `phase_changed`, `changed`, `run_ended`, `action_rejected`.
 - **Chỉ được lưu** ở pha MAP hoặc ngay khi vừa vào phòng. Lưu giữa pha REWARD rồi nạp lại sẽ quay về đầu phòng (đánh lại / nhận lại thưởng): mốc 4.6 phải tuân thủ.
@@ -170,8 +171,9 @@ tools/         run_tests.sh (nghiêm ngặt), check_runner.sh (tự kiểm), sim
 
 - **Warrior** (`data/characters/warrior.tres`): 80 máu, 3 năng lượng, rút 5, 99 vàng; bộ bài 5 Strike + 4 Defend + 1 Bash.
 - **38 thẻ** = 19 gốc + 19 bản `+`: strike, defend, bash (3 thẻ khởi đầu), cleave, iron_wave, pommel_strike, shrug_it_off, twin_strike, thunderclap, deadly_poison, bandage_up, adrenaline, inflame, metallicize, bloodletting, whirlwind (X), skewer (X), demon_form, barricade. Độ hiếm (thẻ gốc): 3 starter, 8 common, 6 uncommon, 2 rare.
-- **11 nhóm quái** (`data/encounters/`): 4 easy, 4 normal, 2 elite TẠM, 1 boss TẠM. Đo bằng `tools/simulate_encounters.gd` (bot tham lam, bộ bài + relic khởi đầu, đầy máu, 500 trận/nhóm): thắng 97,6-100%.
-- **5 quái:** slime (ngẫu nhiên, gắn Weak), goblin (đánh rồi thủ), acolyte (tự tăng Strength), spiker (Thorns), toxic_slug (Poison). **Chưa có elite/boss.** Số liệu máu/sát thương là **placeholder**.
+- **11 nhóm quái** (`data/encounters/`): 4 easy, 4 normal, 2 elite (`elite_hulking_brute`, `elite_cult_pair` = 3 acolyte), 1 boss (`boss_slime_warlord`). Đo bằng `tools/simulate_encounters.gd` (bot tham lam, bộ bài + relic khởi đầu, đầy máu, 400 trận/nhóm): easy/normal thắng 97,6-100%; brute 79,5%; boss 53,2%; **cult_pair vẫn 100% (quá dễ, chưa chỉnh)**.
+- **4 sự kiện** (`data/events/`, sinh bởi `tools/generate_starter_events.gd`): old_shrine, hermits_whetstone, murky_spring, lost_caravan.
+- **7 quái:** slime (ngẫu nhiên, gắn Weak), goblin (đánh rồi thủ), acolyte (tự tăng Strength), spiker (Thorns), toxic_slug (Poison), **hulking_brute** (elite, 115 máu: giáp, đòn nặng, ba nhịp), **slime_warlord** (boss, 146 máu: Weak+Vulnerable, chém, giáp + Strength, ba nhịp). Số liệu máu/sát thương vẫn là placeholder (chỉnh bằng bot).
 - **11 status:** strength, dexterity, vulnerable, weak, frail, poison, metallicize, thorns, demon_form, artifact, barricade.
 - **10 relic:** burning_blood, anchor, vajra, lantern, bag_of_preparation, happy_flower, orichalcum, bronze_scales, energy_crystal, wide_lens.
 - **8 potion:** fire, explosive, block, strength, energy, swift, weak, blood.
@@ -215,9 +217,10 @@ tools/         run_tests.sh (nghiêm ngặt), check_runner.sh (tự kiểm), sim
 | **4.1** | Bản đồ: `RoomType`, `RunRng`, `MapNode`, `MapConfig`, `RunMap`, `MapGenerator`, `MapAscii` (+ `tools/print_map.gd`, `tools/capture_map.gd`); fuzz 2000 seed | **Xong, đã gộp** | **1148** |
 | **4.2a** | `RunData`, `RunController`, encounter, thưởng, lửa trại, `starting_relics`; fuzz 150 lượt chạy + lưu/nạp | **Xong, trên nhánh `claude/phase-4-2a-run-core` (chờ gộp)** | **1211** |
 | **4.3** | `RunBattle` (dựng trận từ run, ghi kết quả về), `BattleFactory` nhận `max_hp`/`potion_slots`, relic `max_hp_bonus` (`heart_locket`), `RunBot` + `tools/simulate_runs.gd` | **Xong, trên nhánh `claude/phase-4-3-run-battle` (chờ gộp)** | **1250** |
+| **4.4** | Sự kiện dữ liệu hóa (`EventData/EventChoice/EventOutcome`, `EventRegistry`, `EventResolver`, `RunData.seen_events`, `RunController.choose_event_option`), elite Hulking Brute + boss Slime Warlord thật, bỏ nhóm TẠM; `RunBot` biết sự kiện | **Xong, trên nhánh `claude/phase-4-4-events-bosses` (chờ gộp)** | **1278** |
 | **4.2b** | Cửa hàng: `LootPool`, `ShopGenerator`, `Shop`, mua/xóa thẻ qua `RunController` | **Xong, trên nhánh `claude/phase-4-2b-shop` (chờ gộp)** | **1227** |
 | 3 | UI chiến đấu | **Xong** | - |
-| 4 | Run: map, thưởng, shop, lửa trại, sự kiện | **Đang làm** (4.0-4.2b xong và đã gộp; 4.3 chờ gộp; 4.4-4.6 chưa) | - |
+| 4 | Run: map, thưởng, shop, lửa trại, sự kiện | **Đang làm** (4.0-4.2b xong và đã gộp; 4.3 đã gộp; 4.4 chờ gộp; 4.5-4.6 chưa) | - |
 | 5 | Menu chính, chọn nhân vật, lưu/tiếp tục, cài đặt | Chưa làm | - |
 | 6 | Nội dung: Act 2-3, nhân vật thứ hai, đủ thẻ/relic/quái | Chưa làm | - |
 | 7 | Asset CC0, âm thanh, hiệu ứng | Chưa làm | - |
@@ -231,7 +234,7 @@ tools/         run_tests.sh (nghiêm ngặt), check_runner.sh (tự kiểm), sim
 4. Sát thương của trigger và của potion dùng công thức chuẩn (Strength có tác dụng) - khác Slay the Spire.
 5. `tests/test_enemy_turn_equivalence.gd` (golden) **gắn với dữ liệu thật**: FAIL khi cố ý đổi thẻ/quái/relic (xem mục 7). Giữ hoặc xóa là quyết định còn mở.
 6. Chưa có: chiêu quái theo ngưỡng máu, boss nhiều pha, quái triệu hồi, thẻ sinh ra trong bộ bài (Wound/Dazed), hiệu ứng "bỏ thẻ"/"exhaust ngẫu nhiên", i18n, nhạc nền, màn Settings (thanh trượt âm lượng chưa thử được).
-7. **Cân bằng cả lượt chạy còn quá dễ:** `tools/simulate_runs.gd` (bot tham lam, 300 lượt, seed 1000+) thắng 95,3%, trung bình 9,2 trận, máu cuối 53, vàng dư 157, chết chủ yếu ở tầng 5-12. Elite/boss vẫn là nhóm TẠM. Chỉ đo, chưa chỉnh số liệu (việc của Giai đoạn 8 hoặc 4.4).
+7. **Cân bằng cả lượt chạy còn quá dễ:** `tools/simulate_runs.gd` (bot tham lam, 300 lượt, seed 1000+) thắng 87,7% sau 4.4 (trước đó 95,3% với elite/boss tạm), trung bình 9,0 trận, máu cuối 39, vàng dư 203. Mới chỉ chỉnh elite/boss mới; phần còn lại là việc của Giai đoạn 8.
 7b. `ui_fx.gd` dòng 66 (`get_meta(TWEEN_META, null)`) làm Godot in `ERROR` (145 dòng trong log test); vô hại với test, chưa sửa.
 8. Sandbox KHÔNG có chuột/bàn phím/âm thanh thật: kéo thả, hover, phím, **âm thanh và độ mượt/thời lượng hiệu ứng** chỉ kiểm bằng sự kiện giả và ảnh tĩnh; **cảm giác thật phải nhờ người dùng thử trên máy** (F6 `battle_demo.tscn`).
 9. Tooltip hiện bên phải vùng neo nên che các ô/thẻ kế bên (đúng thiết kế đã duyệt, hơi vướng); chữ nổi của cả ba quái dồn lên hero khi lượt quái tức thì (đã giải quyết bằng lượt quái tuần tự khi bật hiệu ứng).
@@ -244,8 +247,8 @@ Yêu cầu: bản quyền CC0 hoặc ghi rõ; **mọi asset phải ghi vào `ass
 
 ## 13. Bước tiếp theo đề xuất
 
-1. **Gộp 4.3** khi người dùng nói "gộp". Sau đó **mốc 4.4** (sự kiện + 1 elite và 1 boss thật cho Act 1); cần thiết kế và duyệt trước.
-2. Mốc 4.4 sự kiện dữ liệu hóa (~4) + **1 elite và 1 boss cho Act 1** (hiện không có). Mốc 4.5 giao diện run (màn bản đồ, thưởng, lửa trại, cửa hàng, sự kiện, xem deck; `RunScene` thay các màn con bằng tín hiệu; nhớ nối `sfx_requested` vào `EventBus`). Mốc 4.6 lưu/tiếp tục (tự lưu khi vào bản đồ và sau thưởng; thoát giữa trận thì quay lại đầu phòng).
+1. **Gộp 4.4** khi người dùng nói "gộp". Sau đó cần thiết kế và duyệt trước từng mốc.
+2. Mốc 4.5 giao diện run (màn bản đồ, thưởng, lửa trại, cửa hàng, sự kiện, xem deck; `RunScene` thay các màn con bằng tín hiệu; nhớ nối `sfx_requested` vào `EventBus`). Mốc 4.6 lưu/tiếp tục (tự lưu khi vào bản đồ và sau thưởng; thoát giữa trận thì quay lại đầu phòng).
 3. Sau đó Giai đoạn 5 (menu/meta), 6 (nội dung Act 2-3, nhân vật 2), 7 (asset, nhạc, sprite), 8 (cân bằng bằng bot, đóng gói), theo bảng mục 10.
 4. **Quy tắc UI (giữ nguyên):** UI **không bao giờ sửa lõi**, chỉ gọi `play_card/use_potion/begin_enemy_turn/run_next_enemy` và đọc trạng thái qua Signal; dữ liệu hiển thị đi qua view-model; mỗi mốc UI: test headless + ảnh `xvfb` gửi người dùng. Controller chỉ kiểm tra thắng/thua sau một hành động (đừng hạ quái bằng `take_damage` rồi mong UI báo thắng). `intent_changed` phát ngay khi quái chọn chiêu mới; phase sang PLAYER_TURN xảy ra SAU `turn_started` nên nút End Turn phải nghe `state.changed`.
 5. **Bẫy UI/test đã gặp (rút gọn):** Control con mặc định chặn chuột (dùng `UiUtil.ignore_mouse_in_children`; control cần nhận hover mà vẫn để click đi lên dùng `MOUSE_FILTER_PASS`); click thẻ -> controller đổi tay bài -> không giải phóng CardUI trong handler của chính nó (dùng `request_refresh()`); click thẻ tính khi NHẢ chuột; tọa độ UI theo `DropIntent.DESIGN_SCREEN`; test cần toạ độ thật phải thêm node vào `Engine.get_main_loop().root` và `await process_frame`; container ghi đè `position` nên hiệu ứng ngắn chỉ đụng `rotation/scale/modulate` (`UiFx`); tween test bằng `pause()` + `custom_step()` cho tất định; `Timer.start()` cần node ở trong cây; font Kenney Pixel nhỏ nên dùng cỡ chữ lớn; sửa `.gd` bằng script thì thụt lề là TAB; `ProgressBar` tự giới hạn giá trị; `Deck.add_to_hand` từ chối thẻ đã nằm trong pile; thẻ dựng bằng `combat_factory` không có mô tả (test hiển thị chữ dùng thẻ thật từ `CardRegistry`); thứ tự phát tín hiệu: handler lỗi script trong tín hiệu KHÔNG làm test fail (nhưng bộ chạy mới đã coi `SCRIPT ERROR` là FAIL).

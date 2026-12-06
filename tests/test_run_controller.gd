@@ -229,13 +229,11 @@ func test_campfire_rest_or_upgrade_completes_the_room() -> void:
 	assert_eq(smith.phase, RunController.Phase.MAP)
 
 
-func test_shop_and_event_can_be_left() -> void:
-	for kind: RoomType.Kind in [RoomType.Kind.SHOP, RoomType.Kind.EVENT]:
-		var controller := _in(kind)
-		var expected := RunController.Phase.SHOP if kind == RoomType.Kind.SHOP else RunController.Phase.EVENT
-		assert_eq(controller.phase, expected)
-		assert_true(controller.leave_room())
-		assert_eq(controller.phase, RunController.Phase.MAP)
+func test_shop_can_be_left() -> void:
+	var controller := _in(RoomType.Kind.SHOP)
+	assert_eq(controller.phase, RunController.Phase.SHOP)
+	assert_true(controller.leave_room())
+	assert_eq(controller.phase, RunController.Phase.MAP)
 
 
 func test_beating_the_final_boss_wins_without_reward() -> void:
@@ -287,12 +285,12 @@ func test_reloading_inside_a_room_recreates_the_same_content() -> void:
 func test_encounter_avoids_the_previous_one_even_after_reload() -> void:
 	for seed_value in range(1, 40):
 		var run := Factory.run(seed_value)
-		run.last_encounter = &"elite_placeholder_cult"
+		run.last_encounter = &"elite_cult_pair"
 		var controller := Factory.controller_in(_data, RoomType.Kind.ELITE, run)
 		if controller == null:
 			continue
-		assert_eq(controller.encounter.id, &"elite_placeholder_raiders")
-		assert_eq(run.last_encounter, &"elite_placeholder_cult", "chỉ đổi sau khi đánh xong")
+		assert_eq(controller.encounter.id, &"elite_hulking_brute")
+		assert_eq(run.last_encounter, &"elite_cult_pair", "chỉ đổi sau khi đánh xong")
 
 
 func test_different_nodes_and_seeds_vary_rewards() -> void:

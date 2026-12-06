@@ -72,6 +72,8 @@ func _step(c: RunController, rng: RandomNumberGenerator, run_seed: int) -> void:
 			accepted = _campfire(c)
 		RunController.Phase.SHOP:
 			accepted = _shop(c)
+		RunController.Phase.EVENT:
+			accepted = _event(c)
 		_:
 			accepted = c.leave_room()
 	if not accepted:
@@ -135,6 +137,14 @@ func _campfire(c: RunController) -> bool:
 	if run.hp < run.max_hp * REST_BELOW_RATIO or upgradable.is_empty():
 		return c.rest()
 	return c.upgrade_card(upgradable[0])
+
+
+## Chọn lựa chọn đầu tiên chọn được (sự kiện luôn có lựa chọn rời đi ở cuối), rồi rời phòng.
+func _event(c: RunController) -> bool:
+	for index in c.event.choices.size():
+		if c.is_event_option_available(index):
+			return c.choose_event_option(index) and c.leave_room()
+	return false
 
 
 ## Mua relic, rồi thẻ, rồi xóa một thẻ khởi đầu nếu còn tiền; luôn chừa chỗ cho potion (bỏ qua nếu dây đầy).

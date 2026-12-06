@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/data/encounter_data.gd" id="1_7ra2f"]
+
+[resource]
+script = ExtResource("1_7ra2f")
+id = &"boss_slime_warlord"
+pool = 3
+enemy_ids = Array[StringName]([&"slime_warlord"])

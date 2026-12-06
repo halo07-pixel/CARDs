@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/enemy_move.gd" id="1_nngn4"]
+[ext_resource type="Script" path="res://src/data/effect_data.gd" id="2_u0ds4"]
+[ext_resource type="Script" path="res://src/data/enemy_data.gd" id="3_ywpbk"]
+
+[sub_resource type="Resource" id="Resource_buyji"]
+script = ExtResource("2_u0ds4")
+type = 4
+amount = 2
+status_id = &"weak"
+
+[sub_resource type="Resource" id="Resource_gjndi"]
+script = ExtResource("2_u0ds4")
+type = 4
+amount = 1
+status_id = &"vulnerable"
+
+[sub_resource type="Resource" id="Resource_ba65o"]
+script = ExtResource("1_nngn4")
+id = &"intimidate"
+display_name = "Intimidate"
+effects = Array[ExtResource("2_u0ds4")]([SubResource("Resource_buyji"), SubResource("Resource_gjndi")])
+
+[sub_resource type="Resource" id="Resource_2ti8c"]
+script = ExtResource("2_u0ds4")
+amount = 15
+
+[sub_resource type="Resource" id="Resource_c03a0"]
+script = ExtResource("1_nngn4")
+id = &"cleave"
+display_name = "Cleave"
+effects = Array[ExtResource("2_u0ds4")]([SubResource("Resource_2ti8c")])
+
+[sub_resource type="Resource" id="Resource_ctep0"]
+script = ExtResource("2_u0ds4")
+type = 1
+amount = 14
+target = 0
+
+[sub_resource type="Resource" id="Resource_nny22"]
+script = ExtResource("2_u0ds4")
+type = 4
+amount = 1
+status_id = &"strength"
+target = 0
+
+[sub_resource type="Resource" id="Resource_8a5vu"]
+script = ExtResource("1_nngn4")
+id = &"fortify"
+display_name = "Fortify"
+effects = Array[ExtResource("2_u0ds4")]([SubResource("Resource_ctep0"), SubResource("Resource_nny22")])
+
+[sub_resource type="Resource" id="Resource_obdtw"]
+script = ExtResource("2_u0ds4")
+amount = 5
+hits = 3
+
+[sub_resource type="Resource" id="Resource_knyd6"]
+script = ExtResource("1_nngn4")
+id = &"frenzy"
+display_name = "Frenzy"
+effects = Array[ExtResource("2_u0ds4")]([SubResource("Resource_obdtw")])
+
+[resource]
+script = ExtResource("3_ywpbk")
+id = &"slime_warlord"
+display_name = "Slime Warlord"
+max_hp = 146
+moves = Array[ExtResource("1_nngn4")]([SubResource("Resource_ba65o"), SubResource("Resource_c03a0"), SubResource("Resource_8a5vu"), SubResource("Resource_knyd6")])
+sequence = Array[StringName]([&"intimidate", &"cleave", &"fortify", &"frenzy"])
+icon_id = &"slime_warlord"
