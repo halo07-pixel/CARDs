@@ -2,6 +2,10 @@ class_name RunHud
 extends PanelContainer
 ## Thanh trên cùng của lượt chạy: tên nhân vật, máu, vàng, tầng, potion, bộ bài và relic. Chỉ hiển thị.
 
+signal deck_pressed
+signal tooltip_requested(tooltip: TooltipView, anchor: Rect2)
+signal tooltip_cleared
+
 const HEIGHT := 110.0
 const FONT_SIZE := 30
 const HP_COLOR := Color("ff7b7b")
@@ -14,7 +18,7 @@ var hp_label: Label
 var gold_label: Label
 var floor_label: Label
 var potion_label: Label
-var deck_label: Label
+var deck_button: Button
 var relic_row: HBoxContainer
 
 
@@ -33,7 +37,11 @@ func _init() -> void:
 	gold_label = _label(row, GOLD_COLOR)
 	floor_label = _label(row, Color.WHITE)
 	potion_label = _label(row, Color.WHITE)
-	deck_label = _label(row, Color.WHITE)
+	deck_button = Button.new()
+	deck_button.add_theme_font_size_override("font_size", FONT_SIZE)
+	deck_button.focus_mode = Control.FOCUS_NONE
+	deck_button.pressed.connect(deck_pressed.emit)
+	row.add_child(deck_button)
 	relic_row = HBoxContainer.new()
 	relic_row.add_theme_constant_override("separation", RELIC_SEPARATION)
 	row.add_child(relic_row)
@@ -46,7 +54,7 @@ func show_run(run: RunData, character_name: String, relics: Array[RelicData], fl
 	gold_label.text = "Gold %d" % run.gold
 	floor_label.text = "Act %d  Floor %d/%d" % [run.act, maxi(run.floor_index() + 1, 0), floors]
 	potion_label.text = "Potions %d/%d" % [run.potions.size(), run.potion_slots]
-	deck_label.text = "Deck %d" % run.deck.size()
+	deck_button.text = "Deck %d" % run.deck.size()
 	_show_relics(relics)
 
 
@@ -57,6 +65,8 @@ func _show_relics(relics: Array[RelicData]) -> void:
 	for view in RelicView.build_all(relics):
 		var icon := RelicIconUI.new()
 		icon.show_view(view)
+		icon.tooltip_requested.connect(tooltip_requested.emit)
+		icon.tooltip_cleared.connect(tooltip_cleared.emit)
 		relic_row.add_child(icon)
 
 

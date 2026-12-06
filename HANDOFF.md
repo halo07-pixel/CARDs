@@ -1,7 +1,7 @@
 # HANDOFF - Spire Cards (repo `halo07-pixel/CARDs`)
 
 > Tài liệu bàn giao cho session/đoạn chat mới. Đọc hết file này + `CLAUDE.md` trước khi làm bất cứ gì.
-> Cập nhật lần cuối: xong mốc **4.5a** (khung giao diện run: bản đồ, trận trong run, màn kết thúc) trên nhánh `claude/phase-4-5a-run-scene`, chờ người dùng nói "gộp". `main` có đến mốc 4.4 (`dca4510`). **1304 test đạt** trên nhánh 4.5a. Tiếp theo: gộp 4.5a, rồi 4.5b (màn thưởng, lửa trại, cửa hàng, sự kiện, xem bộ bài).
+> Cập nhật lần cuối: xong mốc **4.5b** (màn thưởng, lửa trại, cửa hàng, sự kiện, xem bộ bài, tooltip) trên nhánh `claude/phase-4-5b-run-screens`, chờ người dùng nói "gộp". `main` có đến mốc 4.5a (`4a8ff9b`). **1330 test đạt** trên nhánh 4.5b. Tiếp theo: gộp 4.5b, rồi 4.6 (lưu/tiếp tục run).
 
 ## 1. TL;DR
 
@@ -10,7 +10,7 @@
 - **Chưa có:** màn hình trận gắn vào run (4.5; `BattleScene` dùng được ngay với `BattleController` do `RunBattle.create` trả về), màn hình run (4.5; gồm màn sự kiện: hiện `event.title/description`, các nút `choices`, rồi `event_result` + nút Leave), lưu theo phòng (4.6), menu/meta (Giai đoạn 5), nhân vật thứ hai, sprite quái, nhạc nền, màn Settings.
 - **Đã duyệt (Giai đoạn 4):** 4.0 dọn nền (xong), 4.1 bản đồ (xong, đã gộp), 4.2 lõi run, 4.3 nối trận, 4.4 sự kiện + nội dung tối thiểu (1 elite, 1 boss), 4.5 giao diện run, 4.6 lưu/tiếp tục. **Quyết định đã chốt:** chỉ chơi Act 1 (mã hỗ trợ nhiều act, Act 2-3 để Giai đoạn 6; thắng boss = thắng run); RNG tách luồng theo lĩnh vực từ seed run (`RunRng`); lưu theo phòng, không lưu giữa trận; `RunController` nhận một `RunState` được truyền vào (không gọi thẳng autoload); nội dung game bằng tiếng Anh. Asset: tự vẽ icon SVG (CC0) + font/âm thanh Kenney CC0 từ mirror `ETdoFresh/kenney.nl` (đã đọc license từng pack) + 0x72 DungeonTileset II (CC0, người dùng tải từ itch.io vì sandbox không tải được). Ghi mọi asset vào `assets/CREDITS.md` khi nhập.
 - **Repo đúng là `halo07-pixel/CARDs` (có chữ s)**; repo `CARD` và `cad` không dùng.
-- **Việc đầu tiên của session mới:** dựng môi trường (mục 4), chạy `bash tools/run_tests.sh` (kỳ vọng 1304 trên nhánh 4.5a hoặc sau khi gộp; `main` ở 4.4 là 1278) và `bash tools/check_runner.sh`, tóm tắt 5 dòng, rồi làm theo mục 13.
+- **Việc đầu tiên của session mới:** dựng môi trường (mục 4), chạy `bash tools/run_tests.sh` (kỳ vọng 1330 trên nhánh 4.5b hoặc sau khi gộp; `main` ở 4.5a là 1304) và `bash tools/check_runner.sh`, tóm tắt 5 dòng, rồi làm theo mục 13.
 
 ## 2. Mục tiêu và phạm vi
 
@@ -56,7 +56,7 @@ unzip -oq g.zip && rm g.zip && chmod +x Godot_v4.7.2-stable_linux.x86_64 && mv G
 export PATH=$HOME/bin:$PATH
 git clone https://github.com/halo07-pixel/CARDs.git /home/claude/CARDs && cd /home/claude/CARDs   # repo public: clone không cần token
 git config user.name claude && git config user.email noreply@anthropic.com
-bash tools/run_tests.sh          # kỳ vọng: 1304 passed (main ở 4.4: 1278) (lần đầu import tài sản nên lâu hơn)
+bash tools/run_tests.sh          # kỳ vọng: 1330 passed (main ở 4.5a: 1304) (lần đầu import tài sản nên lâu hơn)
 bash tools/check_runner.sh       # tự kiểm bộ chạy test (4 ca)
 ```
 
@@ -114,7 +114,7 @@ src/ui/        UI dựng bằng code (51 file). Logic thuần: CardTextFormatter
                PileViewerUI, FloatingTextUI, EffectsLayerUI, IconLibrary. Điều phối: BattleScene (màn chiến đấu) cùng ba collaborator:
                BattleFeedback (chữ nổi/nảy/rung/âm thanh), CardDragHandler (máy trạng thái kéo thả), EnemyTurnPlayer (nhịp lượt quái,
                chạy bằng Timer). Run (4.5a): RunScene (đổi màn theo pha RunController, không dùng autoload), MapView + MapLayout (thuần),
-               RunHud, RunEndView, PhasePlaceholderView (TẠM cho thưởng/lửa trại/cửa hàng/sự kiện, có nút "Skip room"). Hiệu ứng ngắn: UiFx (rung, nảy). Cài đặt hiệu ứng: EffectsConfig (speed 0 = tắt).
+               RunHud (có nút xem bộ bài + tooltip relic), RunEndView. Màn phòng (4.5b) kế thừa RunPhaseView (giữ controller, dựng lại khi `changed`, hiện lý do từ chối): RewardView, CampfireView, ShopView, EventView; CardPickerUI (chọn một thẻ); thuần: RunViewFactory, RunRejectionText. Hiệu ứng ngắn: UiFx (rung, nảy). Cài đặt hiệu ứng: EffectsConfig (speed 0 = tắt).
 scenes/        run/run_main.tscn (CẢNH CHÍNH: bắt đầu run mới với chiến binh, nối RunScene với RunState/EventBus), battle/battle_demo.tscn (F6 để chơi thử một trận), boot.tscn (cũ, không còn là cảnh chính)
 assets/        fonts/kenney_pixel.ttf, icons/*.svg (tự vẽ), audio/sfx/*.ogg (11 file Kenney CC0) + audio/licenses, CREDITS.md
 data/          cards(38) enemies(5) encounters(11) statuses(11) relics(10) potions(8) characters(1)   [.tres]
@@ -218,7 +218,8 @@ tools/         run_tests.sh (nghiêm ngặt), check_runner.sh (tự kiểm), sim
 | **4.1** | Bản đồ: `RoomType`, `RunRng`, `MapNode`, `MapConfig`, `RunMap`, `MapGenerator`, `MapAscii` (+ `tools/print_map.gd`, `tools/capture_map.gd`); fuzz 2000 seed | **Xong, đã gộp** | **1148** |
 | **4.2a** | `RunData`, `RunController`, encounter, thưởng, lửa trại, `starting_relics`; fuzz 150 lượt chạy + lưu/nạp | **Xong, trên nhánh `claude/phase-4-2a-run-core` (chờ gộp)** | **1211** |
 | **4.3** | `RunBattle` (dựng trận từ run, ghi kết quả về), `BattleFactory` nhận `max_hp`/`potion_slots`, relic `max_hp_bonus` (`heart_locket`), `RunBot` + `tools/simulate_runs.gd` | **Xong, trên nhánh `claude/phase-4-3-run-battle` (chờ gộp)** | **1250** |
-| **4.5a** | `RunScene`, `MapView`/`MapLayout`, `RunHud`, `RunEndView`, `PhasePlaceholderView`, cảnh chính `scenes/run/run_main.tscn`, `tools/capture_run.gd` (ảnh); chơi được trọn run bằng chuột (thưởng/lửa trại/cửa hàng/sự kiện còn là màn giữ chỗ bỏ qua) | **Xong, trên nhánh `claude/phase-4-5a-run-scene` (chờ gộp)** | **1304** |
+| **4.5a** | `RunScene`, `MapView`/`MapLayout`, `RunHud`, `RunEndView`, cảnh chính `scenes/run/run_main.tscn`, `tools/capture_run.gd` (ảnh); chơi được trọn run bằng chuột (khi đó thưởng/lửa trại/cửa hàng/sự kiện còn là màn giữ chỗ) | **Xong, đã gộp** | **1304** |
+| **4.5b** | `RewardView`, `CampfireView`, `ShopView`, `EventView`, `CardPickerUI`, `RunPhaseView`, `RunViewFactory`, `RunRejectionText`, nút xem bộ bài + tooltip trên HUD, `RunController.rest_amount()`; bỏ màn giữ chỗ; `tools/capture_run.gd` chụp mọi màn; fuzz bấm ngẫu nhiên | **Xong, trên nhánh `claude/phase-4-5b-run-screens` (chờ gộp)** | **1330** |
 | **4.4** | Sự kiện dữ liệu hóa (`EventData/EventChoice/EventOutcome`, `EventRegistry`, `EventResolver`, `RunData.seen_events`, `RunController.choose_event_option`), elite Hulking Brute + boss Slime Warlord thật, bỏ nhóm TẠM; `RunBot` biết sự kiện | **Xong, trên nhánh `claude/phase-4-4-events-bosses` (chờ gộp)** | **1278** |
 | **4.2b** | Cửa hàng: `LootPool`, `ShopGenerator`, `Shop`, mua/xóa thẻ qua `RunController` | **Xong, trên nhánh `claude/phase-4-2b-shop` (chờ gộp)** | **1227** |
 | 3 | UI chiến đấu | **Xong** | - |
@@ -240,7 +241,7 @@ tools/         run_tests.sh (nghiêm ngặt), check_runner.sh (tự kiểm), sim
 7b. `ui_fx.gd` dòng 66 (`get_meta(TWEEN_META, null)`) làm Godot in `ERROR` (145 dòng trong log test); vô hại với test, chưa sửa.
 8. Sandbox KHÔNG có chuột/bàn phím/âm thanh thật: kéo thả, hover, phím, **âm thanh và độ mượt/thời lượng hiệu ứng** chỉ kiểm bằng sự kiện giả và ảnh tĩnh; **cảm giác thật phải nhờ người dùng thử trên máy** (F6 `battle_demo.tscn`).
 9. Tooltip hiện bên phải vùng neo nên che các ô/thẻ kế bên (đúng thiết kế đã duyệt, hơi vướng); chữ nổi của cả ba quái dồn lên hero khi lượt quái tức thì (đã giải quyết bằng lượt quái tuần tự khi bật hiệu ứng).
-10. Bản đồ đã có giao diện từ 4.5a (`MapView`). Còn thiếu: thưởng/lửa trại/cửa hàng/sự kiện/xem bộ bài (4.5b); icon relic/thẻ vẫn là chữ giữ chỗ; relic trên HUD run chưa có tooltip; map dùng kích thước cố định 1920x970 (canvas_items stretch lo phần scale). `PhasePlaceholderView` + `RunScene._skip_room` là TẠM, xóa ở 4.5b.
+10. Bản đồ đã có giao diện từ 4.5a (`MapView`). Các màn phòng đã xong ở 4.5b. Còn thiếu: icon relic/thẻ vẫn là chữ giữ chỗ; map dùng kích thước cố định 1920x970; nút "Reward" không có thứ tự tự động (người chơi tự bấm từng món); không có hoạt ảnh chuyển màn; chưa có lưu/tiếp tục (4.6).
 11. **Cảnh báo ObjectDB rò rỉ khi thoát đã được xử lý (4.0)**: nguồn gốc nằm hoàn toàn trong test (vòng tham chiếu lambda, node không giải phóng, tiếng còn đang phát); game và lõi không rò rỉ. Bộ chạy test giờ fail nếu tái phát.
 
 ## 12. Asset (kế hoạch)
@@ -249,8 +250,8 @@ Yêu cầu: bản quyền CC0 hoặc ghi rõ; **mọi asset phải ghi vào `ass
 
 ## 13. Bước tiếp theo đề xuất
 
-1. **Gộp 4.5a** khi người dùng nói "gộp". Sau đó **4.5b** (màn thưởng, lửa trại, cửa hàng, sự kiện, xem bộ bài, tooltip relic trên HUD; thay `PhasePlaceholderView`).
-2. (4.5 đã chia: 4.5a xong) Mốc 4.5 giao diện run (màn bản đồ, thưởng, lửa trại, cửa hàng, sự kiện, xem deck; `RunScene` thay các màn con bằng tín hiệu; nhớ nối `sfx_requested` vào `EventBus`). Mốc 4.6 lưu/tiếp tục (tự lưu khi vào bản đồ và sau thưởng; thoát giữa trận thì quay lại đầu phòng).
+1. **Gộp 4.5b** khi người dùng nói "gộp". Sau đó cần thiết kế và duyệt trước mốc kế.
+2. Mốc 4.6 lưu/tiếp tục (tự lưu khi vào bản đồ và sau thưởng; thoát giữa trận thì quay lại đầu phòng; `SaveSystem` và `RunData.to_dict/from_dict` đã sẵn).
 3. Sau đó Giai đoạn 5 (menu/meta), 6 (nội dung Act 2-3, nhân vật 2), 7 (asset, nhạc, sprite), 8 (cân bằng bằng bot, đóng gói), theo bảng mục 10.
 4. **Quy tắc UI (giữ nguyên):** UI **không bao giờ sửa lõi**, chỉ gọi `play_card/use_potion/begin_enemy_turn/run_next_enemy` và đọc trạng thái qua Signal; dữ liệu hiển thị đi qua view-model; mỗi mốc UI: test headless + ảnh `xvfb` gửi người dùng. Controller chỉ kiểm tra thắng/thua sau một hành động (đừng hạ quái bằng `take_damage` rồi mong UI báo thắng). `intent_changed` phát ngay khi quái chọn chiêu mới; phase sang PLAYER_TURN xảy ra SAU `turn_started` nên nút End Turn phải nghe `state.changed`.
 5. **Bẫy UI/test đã gặp (rút gọn):** Control con mặc định chặn chuột (dùng `UiUtil.ignore_mouse_in_children`; control cần nhận hover mà vẫn để click đi lên dùng `MOUSE_FILTER_PASS`); click thẻ -> controller đổi tay bài -> không giải phóng CardUI trong handler của chính nó (dùng `request_refresh()`); click thẻ tính khi NHẢ chuột; tọa độ UI theo `DropIntent.DESIGN_SCREEN`; test cần toạ độ thật phải thêm node vào `Engine.get_main_loop().root` và `await process_frame`; container ghi đè `position` nên hiệu ứng ngắn chỉ đụng `rotation/scale/modulate` (`UiFx`); tween test bằng `pause()` + `custom_step()` cho tất định; `Timer.start()` cần node ở trong cây; font Kenney Pixel nhỏ nên dùng cỡ chữ lớn; sửa `.gd` bằng script thì thụt lề là TAB; `ProgressBar` tự giới hạn giá trị; `Deck.add_to_hand` từ chối thẻ đã nằm trong pile; thẻ dựng bằng `combat_factory` không có mô tả (test hiển thị chữ dùng thẻ thật từ `CardRegistry`); thứ tự phát tín hiệu: handler lỗi script trong tín hiệu KHÔNG làm test fail (nhưng bộ chạy mới đã coi `SCRIPT ERROR` là FAIL).

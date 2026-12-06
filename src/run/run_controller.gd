@@ -206,6 +206,11 @@ func upgrade_card(deck_index: int) -> bool:
 	return true
 
 
+## Số máu sẽ hồi nếu nghỉ ở lửa trại (để UI hiện trên nút).
+func rest_amount() -> int:
+	return Campfire.rest_amount(run, _config)
+
+
 func upgradable_cards() -> Array[int]:
 	return Campfire.upgradable_indices(run, _data.cards)
 

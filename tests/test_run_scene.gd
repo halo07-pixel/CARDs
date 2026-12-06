@@ -76,7 +76,7 @@ func test_the_hud_mirrors_the_run() -> void:
 	assert_eq(scene.hud.hp_label.text, "HP 33/%d" % run.max_hp)
 	assert_eq(scene.hud.gold_label.text, "Gold 123")
 	assert_eq(scene.hud.name_label.text, _warrior.display_name)
-	assert_eq(scene.hud.deck_label.text, "Deck %d" % run.deck.size())
+	assert_eq(scene.hud.deck_button.text, "Deck %d" % run.deck.size())
 	assert_eq(scene.hud.potion_label.text, "Potions 0/%d" % run.potion_slots)
 	assert_eq(scene.hud.floor_label.text, "Act 1  Floor 0/%d" % (_controller.map.floors + 1))
 	assert_eq(scene.hud.relic_row.get_child_count(), run.relics.size())
@@ -131,17 +131,17 @@ func test_winning_a_battle_reports_it_and_moves_to_the_next_screen() -> void:
 	await _frame()
 	assert_eq(_controller.phase, RunController.Phase.REWARD)
 	assert_true(scene.battle_scene == null)
-	assert_true(scene.view is PhasePlaceholderView)
+	assert_true(scene.view is RewardView)
 	assert_true(scene.hud.visible)
 
 
-func test_placeholder_screens_can_be_skipped_back_to_the_map() -> void:
+func test_the_reward_screen_leads_back_to_the_map() -> void:
 	var scene := _start()
 	await _enter_first()
 	_win(scene.battle)
 	scene.battle_scene.result_overlay.play_again_pressed.emit()
 	await _frame()
-	(scene.view as PhasePlaceholderView).skip_pressed.emit()
+	_controller.finish_reward()
 	await _frame()
 	assert_eq(_controller.phase, RunController.Phase.MAP)
 	assert_true(scene.view is MapView)
@@ -150,19 +150,53 @@ func test_placeholder_screens_can_be_skipped_back_to_the_map() -> void:
 	assert_true((scene.view as MapView).buttons[visited[0]].disabled, "phòng đã đi không bấm lại được")
 
 
-func test_every_non_combat_room_can_be_skipped() -> void:
-	for kind: RoomType.Kind in [RoomType.Kind.CAMPFIRE, RoomType.Kind.SHOP, RoomType.Kind.EVENT, RoomType.Kind.TREASURE]:
+func test_every_non_combat_room_gets_its_own_screen() -> void:
+	var expected := {
+		RoomType.Kind.CAMPFIRE: CampfireView, RoomType.Kind.SHOP: ShopView,
+		RoomType.Kind.EVENT: EventView, RoomType.Kind.TREASURE: RewardView,
+	}
+	for kind: RoomType.Kind in expected:
 		_scene = RunScene.new()
 		_controller = Factory.controller_in(_data, kind)
 		assert_true(_scene.setup(_controller, _warrior, _data))
-		assert_true(_scene.view is PhasePlaceholderView, RoomType.name_of(kind))
-		(_scene.view as PhasePlaceholderView).skip_pressed.emit()
-		await _frame()
-		assert_eq(_controller.phase, RunController.Phase.MAP, RoomType.name_of(kind))
-		assert_true(_scene.view is MapView)
+		assert_true(is_instance_of(_scene.view, expected[kind]), RoomType.name_of(kind))
+		assert_true(_scene.hud.visible)
 		_scene.teardown()
 		_scene.free()
 		_scene = null
+
+
+func test_the_deck_button_opens_a_sorted_deck_viewer_that_closes_on_phase_change() -> void:
+	var scene := _start()
+	assert_eq(scene.hud.deck_button.text, "Deck %d" % _controller.run.deck.size())
+	scene.hud.deck_button.pressed.emit()
+	assert_true(scene.deck_viewer.is_open())
+	assert_eq(scene.deck_viewer.grid.get_child_count(), _controller.run.deck.size())
+	assert_true(scene.deck_viewer.title_label.text.contains(str(_controller.run.deck.size())))
+	await _enter_first()
+	assert_false(scene.deck_viewer.is_open(), "vào trận thì đóng")
+
+
+func test_hud_relic_tooltips_reach_the_tooltip_layer() -> void:
+	var scene := _start()
+	var icon := scene.hud.relic_row.get_child(0) as RelicIconUI
+	icon.tooltip_requested.emit(TooltipBuilder.for_relic(icon.view), Rect2(10, 10, 72, 72))
+	assert_true(scene.tooltip_ui.visible)
+	icon.tooltip_cleared.emit()
+	assert_false(scene.tooltip_ui.visible)
+
+
+func test_room_tooltips_reach_the_tooltip_layer() -> void:
+	var run := Factory.run()
+	run.gold = 999
+	var scene := _start(run)
+	_controller = Factory.controller_in(_data, RoomType.Kind.SHOP, run)
+	assert_true(scene.setup(_controller, _warrior, _data))
+	var badges := scene.view.find_children("*", "RelicIconUI", true, false)
+	assert_false(badges.is_empty())
+	var badge := badges[0] as RelicIconUI
+	badge.tooltip_requested.emit(TooltipBuilder.for_relic(badge.view), Rect2(10, 10, 72, 72))
+	assert_true(scene.tooltip_ui.visible)
 
 
 func test_losing_shows_the_end_screen_and_new_run_is_requested_upwards() -> void:
@@ -254,7 +288,7 @@ func test_a_full_random_run_through_the_screens_never_gets_stuck() -> void:
 					_win(_scene.battle)
 					_scene.battle_scene.result_overlay.play_again_pressed.emit()
 				_:
-					(_scene.view as PhasePlaceholderView).skip_pressed.emit()
+					_leave_room_quickly()
 			await _frame()
 			await _frame()
 		assert_true(_controller.is_over(), "seed %d kẹt sau %d bước" % [seed_value, steps])
@@ -263,3 +297,20 @@ func test_a_full_random_run_through_the_screens_never_gets_stuck() -> void:
 		_scene.teardown()
 		_scene.free()
 		_scene = null
+
+
+## Rời phòng không phải trận bằng hành động hợp lệ rẻ nhất (bản đồ/trận đã xử lý ở nơi gọi).
+func _leave_room_quickly() -> void:
+	match _controller.phase:
+		RunController.Phase.REWARD:
+			_controller.finish_reward()
+		RunController.Phase.CAMPFIRE:
+			_controller.rest()
+		RunController.Phase.EVENT:
+			for index in _controller.event.choices.size():
+				if _controller.event.choices[index].outcomes.is_empty():
+					_controller.choose_event_option(index)
+					break
+			_controller.leave_room()
+		_:
+			_controller.leave_room()
