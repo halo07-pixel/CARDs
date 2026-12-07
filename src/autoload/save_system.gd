@@ -4,6 +4,7 @@ extends Node
 
 const SAVE_VERSION := 1
 const RUN_FILE := "run.json"
+const CORRUPT_RUN_FILE := "run.corrupt.json"  ## bản lưu hỏng được giữ lại ở đây
 const SETTINGS_FILE := "settings.json"
 const DEFAULT_SETTINGS := {
 	"master_volume": 1.0,
@@ -30,6 +31,18 @@ func has_run() -> bool:
 
 func delete_run() -> void:
 	_delete(RUN_FILE)
+
+
+## Đổi tên bản lưu run hỏng/không dùng được để không mất (ghi đè bản hỏng cũ). False nếu không có hoặc đổi tên lỗi.
+func quarantine_run() -> bool:
+	if not has_run():
+		return false
+	var dir := DirAccess.open(save_dir)
+	if dir == null:
+		return false
+	if dir.file_exists(CORRUPT_RUN_FILE):
+		dir.remove(CORRUPT_RUN_FILE)
+	return dir.rename(RUN_FILE, CORRUPT_RUN_FILE) == OK
 
 
 func save_settings(settings: Dictionary) -> bool:

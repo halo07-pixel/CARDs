@@ -58,3 +58,14 @@ func test_settings_merge_and_ignore_bad_types() -> void:
 	assert_almost_eq(settings["master_volume"], 0.5)
 	assert_almost_eq(settings["sfx_volume"], SaveSystem.DEFAULT_SETTINGS["sfx_volume"])
 	assert_false(settings.has("unknown"))
+
+
+func test_quarantine_moves_the_run_file_aside() -> void:
+	assert_false(SaveSystem.quarantine_run(), "không có gì để cách ly")
+	assert_true(SaveSystem.save_run({"hp": 1}))
+	assert_true(SaveSystem.quarantine_run())
+	assert_false(SaveSystem.has_run())
+	assert_true(FileAccess.file_exists(TEST_DIR.path_join(SaveSystem.CORRUPT_RUN_FILE)))
+	assert_true(SaveSystem.save_run({"hp": 2}))
+	assert_true(SaveSystem.quarantine_run(), "ghi đè bản hỏng cũ")
+	DirAccess.remove_absolute(TEST_DIR.path_join(SaveSystem.CORRUPT_RUN_FILE))

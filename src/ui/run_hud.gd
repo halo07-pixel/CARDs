@@ -3,10 +3,13 @@ extends PanelContainer
 ## Thanh trên cùng của lượt chạy: tên nhân vật, máu, vàng, tầng, potion, bộ bài và relic. Chỉ hiển thị.
 
 signal deck_pressed
+signal abandon_requested
 signal tooltip_requested(tooltip: TooltipView, anchor: Rect2)
 signal tooltip_cleared
 
 const HEIGHT := 110.0
+const ABANDON_TEXT := "Abandon"
+const CONFIRM_TEXT := "Sure? Click again"
 const FONT_SIZE := 30
 const HP_COLOR := Color("ff7b7b")
 const GOLD_COLOR := Color("ffd27a")
@@ -20,6 +23,7 @@ var floor_label: Label
 var potion_label: Label
 var deck_button: Button
 var relic_row: HBoxContainer
+var abandon_button: Button
 
 
 func _init() -> void:
@@ -44,7 +48,14 @@ func _init() -> void:
 	row.add_child(deck_button)
 	relic_row = HBoxContainer.new()
 	relic_row.add_theme_constant_override("separation", RELIC_SEPARATION)
+	relic_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(relic_row)
+	abandon_button = Button.new()
+	abandon_button.text = ABANDON_TEXT
+	abandon_button.focus_mode = Control.FOCUS_NONE
+	abandon_button.add_theme_font_size_override("font_size", FONT_SIZE)
+	abandon_button.pressed.connect(_on_abandon_pressed)
+	row.add_child(abandon_button)
 
 
 ## `floors` = số tầng của bản đồ kể cả boss (để hiện "Floor 3/16").
@@ -55,7 +66,17 @@ func show_run(run: RunData, character_name: String, relics: Array[RelicData], fl
 	floor_label.text = "Act %d  Floor %d/%d" % [run.act, maxi(run.floor_index() + 1, 0), floors]
 	potion_label.text = "Potions %d/%d" % [run.potions.size(), run.potion_slots]
 	deck_button.text = "Deck %d" % run.deck.size()
+	abandon_button.text = ABANDON_TEXT  # đổi pha/trạng thái thì hủy xác nhận dở
 	_show_relics(relics)
+
+
+## Bấm lần đầu chỉ đổi chữ để xác nhận; bấm lần hai mới báo `abandon_requested`.
+func _on_abandon_pressed() -> void:
+	if abandon_button.text == ABANDON_TEXT:
+		abandon_button.text = CONFIRM_TEXT
+		return
+	abandon_button.text = ABANDON_TEXT
+	abandon_requested.emit()
 
 
 func _show_relics(relics: Array[RelicData]) -> void:

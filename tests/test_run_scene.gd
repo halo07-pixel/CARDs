@@ -314,3 +314,27 @@ func _leave_room_quickly() -> void:
 			_controller.leave_room()
 		_:
 			_controller.leave_room()
+
+
+func test_abandon_needs_a_second_click_and_resets_when_the_run_changes() -> void:
+	var scene := _start()
+	var requested: Array[bool] = []
+	scene.abandon_requested.connect(func() -> void: requested.append(true))
+	assert_eq(scene.hud.abandon_button.text, RunHud.ABANDON_TEXT)
+	scene.hud.abandon_button.pressed.emit()
+	assert_eq(scene.hud.abandon_button.text, RunHud.CONFIRM_TEXT)
+	assert_true(requested.is_empty())
+	_controller.changed.emit()
+	assert_eq(scene.hud.abandon_button.text, RunHud.ABANDON_TEXT, "đổi trạng thái thì hủy xác nhận")
+	scene.hud.abandon_button.pressed.emit()
+	scene.hud.abandon_button.pressed.emit()
+	assert_eq(requested.size(), 1)
+	assert_eq(scene.hud.abandon_button.text, RunHud.ABANDON_TEXT)
+
+
+func test_a_notice_is_shown_and_cleared_when_the_phase_changes() -> void:
+	var scene := _start()
+	scene.show_notice("Hello")
+	assert_eq(scene.notice_label.text, "Hello")
+	await _enter_first()
+	assert_eq(scene.notice_label.text, "")

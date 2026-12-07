@@ -6,9 +6,13 @@ extends Control
 
 signal sfx_requested(sfx_name: StringName)
 signal new_run_requested
+signal abandon_requested
 
 const BACKGROUND_COLOR := Color("1c2030")
 const CONTINUE_TEXT := "Continue"
+const NOTICE_FONT_SIZE := 30
+const NOTICE_COLOR := Color("ffd27a")
+const NOTICE_BOTTOM_MARGIN := 60.0
 
 var controller: RunController = null
 var character: CharacterData = null
@@ -16,6 +20,7 @@ var data: GameData = null
 var hud: RunHud
 var deck_viewer: PileViewerUI
 var tooltip_ui: TooltipUI
+var notice_label: Label
 var overlays: Control  ## lớp trên cùng: xem bộ bài, tooltip
 var view: Control = null  ## màn con hiện tại (bản đồ/kết thúc/giữ chỗ); null khi đang ở trận
 var battle_scene: BattleScene = null
@@ -32,6 +37,7 @@ func _init() -> void:
 	hud = RunHud.new()
 	add_child(hud)
 	hud.deck_pressed.connect(_show_deck)
+	hud.abandon_requested.connect(abandon_requested.emit)
 	hud.tooltip_requested.connect(_show_tooltip)
 	hud.tooltip_cleared.connect(_hide_tooltip)
 	overlays = Control.new()
@@ -42,6 +48,14 @@ func _init() -> void:
 	overlays.add_child(deck_viewer)
 	tooltip_ui = TooltipUI.new()
 	overlays.add_child(tooltip_ui)
+	notice_label = Label.new()
+	notice_label.add_theme_font_size_override("font_size", NOTICE_FONT_SIZE)
+	notice_label.add_theme_color_override("font_color", NOTICE_COLOR)
+	notice_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	notice_label.offset_top = -NOTICE_BOTTOM_MARGIN
+	notice_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlays.add_child(notice_label)
 
 
 ## Gắn vào một lượt chạy và hiện màn của pha hiện tại. False (kèm log) nếu thiếu dữ liệu hoặc nhân vật không khớp.
@@ -71,7 +85,13 @@ func teardown() -> void:
 	_clear_screen()
 
 
+## Dòng thông báo ở đáy màn; tự xóa khi sang pha khác.
+func show_notice(text: String) -> void:
+	notice_label.text = text
+
+
 func _on_phase_changed(_phase: RunController.Phase) -> void:
+	notice_label.text = ""
 	_show_phase()
 
 
