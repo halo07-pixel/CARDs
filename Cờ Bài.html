@@ -1,0 +1,258 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Cờ Bài</title>
+<meta name="claude:search" content="Cờ vua kết hợp thẻ bài: hiến tế và dung hợp quân trên bàn 8x8. Đấu với máy hoặc hai người trên một máy, mỗi bên có 3 lá ngẫu nhiên.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf3;--ink:#1c2233;--card:#fff;--l:#cfd8e6;--d:#7b8bab;--hi:#f2b134;--me:#fff;--foe:#171226;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#151a29;--ink:#e8ecf5;--card:#232a40;--l:#aab6cc;--d:#596a8d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151a29;--ink:#e8ecf5;--card:#232a40;--l:#aab6cc;--d:#596a8d}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'Be Vietnam Pro',sans-serif}
+main{max-width:480px;margin:auto;padding:10px}
+h1{font:800 26px Alegreya,serif;margin:0}
+#b{display:grid;grid-template-columns:repeat(8,1fr);border:4px solid var(--ink);border-radius:4px}
+#b button{aspect-ratio:1;border:0;padding:0;background:var(--l);position:relative;font-size:min(9vw,42px);line-height:1;cursor:pointer}
+#b button.d{background:var(--d)}
+#b button.on{box-shadow:inset 0 0 0 4px var(--hi)}
+.w{color:var(--me);text-shadow:0 0 2px #000,0 0 2px #000}.k{color:var(--foe);text-shadow:0 0 2px #fff}
+sup{position:absolute;top:1px;right:2px;font-size:12px;color:#111;background:var(--hi);border-radius:3px;padding:0 2px;text-shadow:none}
+.hand{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.c{flex:0 0 120px;min-height:96px;background:var(--card);color:var(--ink);border:2px solid var(--d);border-radius:9px;padding:8px;text-align:left;font:12px/1.4 inherit;cursor:pointer}
+.c b{display:block;font:800 16px Alegreya,serif;margin-bottom:4px}
+.c.on{border-color:var(--hi);transform:translateY(-3px)}
+.c:disabled{opacity:.45}
+.btn{background:var(--card);color:var(--ink);border:1px solid var(--d);border-radius:6px;padding:6px 12px;cursor:pointer}
+p{margin:6px 0;min-height:2.9em}
+html:root{color-scheme:dark;--bg:#302e2b;--ink:#f1f1f1;--card:#262522;--l:#ebecd0;--d:#739552;--hi:#f6f669}
+#b{border:0;touch-action:none;user-select:none}
+#b button{color:#4b6330}#b button:not(.d){color:#6c8a48}
+#b button.on,#b button.last{box-shadow:none;background-image:linear-gradient(#ffff3380,#ffff3380)}
+#b button.t::after{content:"";position:absolute;inset:35%;border-radius:50%;background:#0003}
+#b button.t.cap::after{inset:3%;background:none;border:5px solid #0003}
+#b img{position:absolute;inset:2%;width:96%;height:96%;pointer-events:none;z-index:1}
+#b small{position:absolute;font:600 10px sans-serif;left:2px;top:0}#b small.f{left:auto;top:auto;right:2px;bottom:0}
+#b sup{z-index:2}
+.pl{font-weight:600;padding:5px 0}.btn{background:#81b64c;border:0;color:#fff;font-weight:600;box-shadow:0 3px #457524}
+#log{font-size:12px;opacity:.75;min-height:1.5em;white-space:nowrap;overflow:hidden;direction:rtl;text-align:left}
+#b button.chk{background-image:radial-gradient(#f00 20%,#e0000000 75%)}
+#menu{display:grid;gap:14px;margin:20px 0}#menu .btn{font-size:17px;padding:14px}
+</style></head><body><main>
+<h1>Cờ Bài</h1><p id="s"></p>
+<div id="menu"><button class="btn" id="ai1">Đánh với máy: dễ</button><button class="btn" id="ai2">Đánh với máy: vừa</button><button class="btn" id="ai3">Đánh với máy: khó</button><button class="btn" id="pvp">2 người, 1 máy</button></div>
+<div id="game" hidden><div class="pl" id="n1"></div><div class="hand" id="h1"></div><div id="b"></div><div class="pl" id="n0"></div><div class="hand" id="h0"></div><div id="log"></div>
+<button class="btn" id="r">Ván mới</button> <button class="btn" id="back">Về menu</button></div>
+<p>Mỗi bên nhận 3 lá ngẫu nhiên, lộ cho cả hai. Mỗi lượt đi một quân hoặc đánh một lá.</p>
+</main><script>
+const G={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚',a:'♝',c:'♜'},V={p:1,n:3,b:3,r:5,q:9,k:1000,a:7,c:9};
+const IMG={"0p": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PHBhdGggZD0iTTIyLjUgOWMtMi4yMSAwLTQgMS43OS00IDQgMCAuODkuMjkgMS43MS43OCAyLjM4QzE3LjMzIDE2LjUgMTYgMTguNTkgMTYgMjFjMCAyLjAzLjk0IDMuODQgMi40MSA1LjAzLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3IDEuNDctMS4xOSAyLjQxLTMgMi40MS01LjAzIDAtMi40MS0xLjMzLTQuNS0zLjI4LTUuNjIuNDktLjY3Ljc4LTEuNDkuNzgtMi4zOCAwLTIuMjEtMS43OS00LTQtNHoiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==", "0b": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIGZpbGw9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzU0LjQ5LTIuMzIzLjQ3LTMtLjUgMS4zNTQtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PC9nPjwvc3ZnPg==", "0n": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjMDAwIi8+PC9nPjwvc3ZnPg==", "0r": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik05IDM5aDI3di0zSDl2M3ptMy0zdi00aDIxdjRIMTJ6bS0xLTIyVjloNHYyaDVWOWg1djJoNVY5aDR2NSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNMzQgMTRsLTMgM0gxNGwtMy0zIi8+PHBhdGggZD0iTTMxIDE3djEyLjVIMTRWMTciIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTMxIDI5LjVsMS41IDIuNWgtMjBsMS41LTIuNSIvPjxwYXRoIGQ9Ik0xMSAxNGgyMyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjwvZz48L3N2Zz4=", "0q": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik04IDEyYTIgMiAwIDEgMS00IDAgMiAyIDAgMSAxIDQgMHptMTYuNS00LjVhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwek00MSAxMmEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDB6TTE2IDguNWEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDB6TTMzIDlhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAweiIvPjxwYXRoIGQ9Ik05IDI2YzguNS0xLjUgMjEtMS41IDI3IDBsMi0xMi03IDExVjExbC01LjUgMTMuNS0zLTE1LTMgMTUtNS41LTE0VjI1TDcgMTRsMiAxMnoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTkgMjZjMCAyIDEuNSAyIDIuNSA0IDEgMS41IDEgMSAuNSAzLjUtMS41IDEtMS41IDIuNS0xLjUgMi41LTEuNSAxLjUuNSAyLjUuNSAyLjUgNi41IDEgMTYuNSAxIDIzIDAgMCAwIDEuNS0xIDAtMi41IDAgMCAuNS0xLjUtMS0yLjUtLjUtMi41LS41LTIgLjUtMy41IDEtMiAyLjUtMiAyLjUtNC04LjUtMS41LTE4LjUtMS41LTI3IDB6IiBzdHJva2UtbGluZWNhcD0iYnV0dCIvPjxwYXRoIGQ9Ik0xMS41IDMwYzMuNS0xIDE4LjUtMSAyMiAwTTEyIDMzLjVjNi0xIDE1LTEgMjEgMCIgZmlsbD0ibm9uZSIvPjwvZz48L3N2Zz4=", "0k": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMi41IDExLjYzVjZNMjAgOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTIyLjUgMjVzNC41LTcuNSAzLTEwLjVjMCAwLTEtMi41LTMtMi41cy0zIDIuNS0zIDIuNWMtMS41IDMgMyAxMC41IDMgMTAuNSIgZmlsbD0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMTEuNSAzN2M1LjUgMy41IDE1LjUgMy41IDIxIDB2LTdzOS00LjUgNi0xMC41Yy00LTYuNS0xMy41LTMuNS0xNiA0VjI3di0zLjVjLTMuNS03LjUtMTMtMTAuNS0xNi00LTMgNiA1IDEwIDUgMTBWMzd6IiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTExLjUgMzBjNS41LTMgMTUuNS0zIDIxIDBtLTIxIDMuNWM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwIi8+PC9nPjwvc3ZnPg==", "1p": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PHBhdGggZD0iTTIyLjUgOWMtMi4yMSAwLTQgMS43OS00IDQgMCAuODkuMjkgMS43MS43OCAyLjM4QzE3LjMzIDE2LjUgMTYgMTguNTkgMTYgMjFjMCAyLjAzLjk0IDMuODQgMi40MSA1LjAzLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3IDEuNDctMS4xOSAyLjQxLTMgMi40MS01LjAzIDAtMi40MS0xLjMzLTQuNS0zLjI4LTUuNjIuNDktLjY3Ljc4LTEuNDkuNzgtMi4zOCAwLTIuMjEtMS43OS00LTQtNHoiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==", "1b": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIGZpbGw9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzU0LjQ5LTIuMzIzLjQ3LTMtLjUgMS4zNTQtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1IiBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48L2c+PC9zdmc+", "1n": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iIzAwMCIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjZWNlY2VjIiBzdHJva2U9IiNlY2VjZWMiLz48cGF0aCBkPSJNMjQuNTUgMTAuNGwtLjQ1IDEuNDUuNS4xNWMzLjE1IDEgNS42NSAyLjQ5IDcuOSA2Ljc1UzM1Ljc1IDI5LjA2IDM1LjI1IDM5bC0uMDUuNWgyLjI1bC4wNS0uNWMuNS0xMC4wNi0uODgtMTYuODUtMy4yNS0yMS4zNC0yLjM3LTQuNDktNS43OS02LjY0LTkuMTktNy4xNmwtLjUxLS4xeiIgZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSJub25lIi8+PC9nPjwvc3ZnPg==", "1r": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik05IDM5aDI3di0zSDl2M3ptMy41LTdsMS41LTIuNWgxN2wxLjUgMi41aC0yMHptLS41IDR2LTRoMjF2NEgxMnoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTE0IDI5LjV2LTEzaDE3djEzSDE0eiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMTQgMTYuNUwxMSAxNGgyM2wtMyAyLjVIMTR6TTExIDE0VjloNHYyaDVWOWg1djJoNVY5aDR2NUgxMXoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTEyIDM1LjVoMjFtLTIwLTRoMTltLTE4LTJoMTdtLTE3LTEzaDE3TTExIDE0aDIzIiBmaWxsPSJub25lIiBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjwvZz48L3N2Zz4=", "1q": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIHN0cm9rZT0ibm9uZSI+PGNpcmNsZSBjeD0iNiIgY3k9IjEyIiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMTQiIGN5PSI5IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMjIuNSIgY3k9IjgiIHI9IjIuNzUiLz48Y2lyY2xlIGN4PSIzMSIgY3k9IjkiIHI9IjIuNzUiLz48Y2lyY2xlIGN4PSIzOSIgY3k9IjEyIiByPSIyLjc1Ii8+PC9nPjxwYXRoIGQ9Ik05IDI2YzguNS0xLjUgMjEtMS41IDI3IDBsMi41LTEyLjVMMzEgMjVsLS4zLTE0LjEtNS4yIDEzLjYtMy0xNC41LTMgMTQuNS01LjItMTMuNkwxNCAyNSA2LjUgMTMuNSA5IDI2eiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNOSAyNmMwIDIgMS41IDIgMi41IDQgMSAxLjUgMSAxIC41IDMuNS0xLjUgMS0xLjUgMi41LTEuNSAyLjUtMS41IDEuNS41IDIuNS41IDIuNSA2LjUgMSAxNi41IDEgMjMgMCAwIDAgMS41LTEgMC0yLjUgMCAwIC41LTEuNS0xLTIuNS0uNS0yLjUtLjUtMiAuNS0zLjUgMS0yIDIuNS0yIDIuNS00LTguNS0xLjUtMTguNS0xLjUtMjcgMHoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTExIDM4LjVhMzUgMzUgMSAwIDAgMjMgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNMTEgMjlhMzUgMzUgMSAwIDEgMjMgMG0tMjEuNSAyLjVoMjBtLTIxIDNhMzUgMzUgMSAwIDAgMjIgMG0tMjMgM2EzNSAzNSAxIDAgMCAyNCAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlY2VjZWMiLz48L2c+PC9zdmc+", "1k": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMi41IDExLjYzVjYiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMjIuNSAyNXM0LjUtNy41IDMtMTAuNWMwIDAtMS0yLjUtMy0yLjVzLTMgMi41LTMgMi41Yy0xLjUgMyAzIDEwLjUgMyAxMC41IiBmaWxsPSIjMDAwIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjxwYXRoIGQ9Ik0xMS41IDM3YzUuNSAzLjUgMTUuNSAzLjUgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMFYzN3oiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNMjAgOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTMyIDI5LjVzOC41LTQgNi4wMy05LjY1QzM0LjE1IDE0IDI1IDE4IDIyLjUgMjQuNWwuMDEgMi4xLS4wMS0yLjFDMjAgMTggOS45MDYgMTQgNi45OTcgMTkuODVjLTIuNDk3IDUuNjUgNC44NTMgOSA0Ljg1MyA5IiBzdHJva2U9IiNlY2VjZWMiLz48cGF0aCBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiIHN0cm9rZT0iI2VjZWNlYyIvPjwvZz48L3N2Zz4=", "0a": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIGZpbGw9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzU0LjQ5LTIuMzIzLjQ3LTMtLjUgMS4zNTQtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PC9nPjwvc3ZnPg==", "1a": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIGZpbGw9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzU0LjQ5LTIuMzIzLjQ3LTMtLjUgMS4zNTQtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1IiBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48L2c+PC9zdmc+", "0c": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik05IDM5aDI3di0zSDl2M3ptMy0zdi00aDIxdjRIMTJ6bS0xLTIyVjloNHYyaDVWOWg1djJoNVY5aDR2NSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNMzQgMTRsLTMgM0gxNGwtMy0zIi8+PHBhdGggZD0iTTMxIDE3djEyLjVIMTRWMTciIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTMxIDI5LjVsMS41IDIuNWgtMjBsMS41LTIuNSIvPjxwYXRoIGQ9Ik0xMSAxNGgyMyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjwvZz48L3N2Zz4=", "1c": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik05IDM5aDI3di0zSDl2M3ptMy41LTdsMS41LTIuNWgxN2wxLjUgMi41aC0yMHptLS41IDR2LTRoMjF2NEgxMnoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTE0IDI5LjV2LTEzaDE3djEzSDE0eiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMTQgMTYuNUwxMSAxNGgyM2wtMyAyLjVIMTR6TTExIDE0VjloNHYyaDVWOWg1djJoNVY5aDR2NUgxMXoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTEyIDM1LjVoMjFtLTIwLTRoMTltLTE4LTJoMTdtLTE3LTEzaDE3TTExIDE0aDIzIiBmaWxsPSJub25lIiBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjwvZz48L3N2Zz4="};
+let half=0,seen={},last=[],hist=[],anim,ac;
+function sound(cap){try{ac=ac||new AudioContext();ac.resume();const n=ac.sampleRate*(cap?.12:.06),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);for(let k=0;k<n;k++)d[k]=(Math.random()*2-1)*Math.exp(-k/(n/6));const s=ac.createBufferSource(),f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=cap?3500:1400;s.buffer=buf;s.connect(f).connect(ac.destination);s.start()}catch(e){}}
+const name=i=>'abcdefgh'[i&7]+(8-(i>>3));
+function play(i,j,pr){const cap=!!B[j],t=B[i].t;half=cap||t=='p'?0:half+1;B=apply(B,i,j,pr);last=[i,j];anim=1;hist.push((t=='p'?'':t.toUpperCase())+name(i)+(cap?'x':'-')+name(j));sound(cap)}
+const N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],D=[[1,1],[1,-1],[-1,1],[-1,-1]],O=[[1,0],[-1,0],[0,1],[0,-1]];
+const R=i=>i>>3,C=i=>i&7,adj=(i,j)=>i!=j&&Math.abs(R(i)-R(j))<2&&Math.abs(C(i)-C(j))<2;
+
+function moves(B,i){
+  const p=B[i],out=[],f=p.s?1:-1;
+  const add=(r,c,mode)=>{
+    if(r<0||r>7||c<0||c>7)return false;
+    const j=r*8+c,t=B[j];
+    if(t&&t.s==p.s)return false;
+    if(t&&mode=='move')return false;
+    if(!t&&mode=='eat')return true;
+    if(t&&t.sh&&C(i)==c&&(t.s?R(i)>r:R(i)<r))return false;
+    out.push(j);return !t;
+  };
+  const r=R(i),c=C(i);
+  if(p.t=='p'){
+    if(add(r+f,c,'move')&&r==(p.s?1:6))add(r+2*f,c,'move');
+    add(r+f,c-1,'eat');add(r+f,c+1,'eat');
+    if(B.ep!=null&&R(B.ep)==(p.s?5:2)&&R(B.ep)==r+f&&Math.abs(C(B.ep)-c)==1)out.push(B.ep);
+    if(p.el)[...O,...D].forEach(([x,y])=>add(r+x,c+y));
+  }
+  if('nac'.includes(p.t))N.forEach(([x,y])=>add(r+x,c+y));
+  if(p.t=='k'){[...O,...D].forEach(([x,y])=>add(r+x,c+y));
+    if(!p.m&&c==4)for(const[rc,path,to]of[[7,[5,6],6],[0,[3,2,1],2]]){const q=B[r*8+rc];if(q&&q.s==p.s&&q.t=='r'&&!q.m&&path.every(x=>!B[r*8+x]))out.push(r*8+to)}}
+  const lines=[...('bqa'.includes(p.t)?D:[]),...('rqc'.includes(p.t)?O:[])];
+  lines.forEach(([x,y])=>{for(let k=1;add(r+x*k,c+y*k);k++);});
+  return [...new Set(out)];
+}
+function apply(B,i,j,pr){
+  const n=B.slice(),p={...n[i],m:1},t=n[j];
+  if(p.t=='p'&&(R(j)==0||R(j)==7))p.t=pr||'q';
+  n[i]=null;n[j]=p;
+  if(p.t=='p'&&j===B.ep)n[j+(p.s?-8:8)]=null;
+  if(p.t=='p'&&Math.abs(j-i)==16)n.ep=(i+j)/2;
+  if(p.t=='k'&&Math.abs(j-i)==2){const a=j>i?i+3:i-4;n[(i+j)/2]={...n[a],m:1};n[a]=null}
+  if(t&&t.bomb)n[j]=null;
+  return n;
+}
+const king=(B,s)=>B.some(p=>p&&p.s==s&&p.t=='k');
+function inCheck(B,s){const k=B.findIndex(p=>p&&p.s==s&&p.t=='k');return B.some((p,i)=>p&&p.s!=s&&moves(B,i).includes(k))}
+function legal(B,i){
+  const p=B[i];
+  return moves(B,i).filter(j=>{
+    if(p.t=='k'&&Math.abs(j-i)==2&&(inCheck(B,p.s)||inCheck(apply(B,i,(i+j)/2),p.s)))return false;
+    const n=apply(B,i,j);return king(n,p.s)&&!inCheck(n,p.s);
+  });
+}
+function score(B){
+  let v=0;
+  B.forEach((p,i)=>{if(p){
+    const x=V[p.t]*100+(p.t=='k'?0:14-2*(Math.abs(3.5-R(i))+Math.abs(3.5-C(i))));
+    const y=x+(p.el||p.bomb||p.sh?60:0);v+=p.s?y:-y;}});
+  return v;
+}
+function all(B,s){
+  const l=[];
+  B.forEach((p,i)=>{if(p&&p.s==s)moves(B,i).forEach(j=>l.push([i,j]))});
+  return l.sort((a,b)=>(B[b[1]]?V[B[b[1]].t]:0)-(B[a[1]]?V[B[a[1]].t]:0));
+}
+function search(B,d,s,a,b){
+  if(!king(B,0))return 1e6+d;
+  if(!king(B,1))return -1e6-d;
+  if(!d)return score(B);
+  const l=all(B,s);
+  if(!l.length)return score(B);
+  for(const[i,j]of l){
+    const v=search(apply(B,i,j),d-1,1-s,a,b);
+    if(s)a=Math.max(a,v);else b=Math.min(b,v);
+    if(a>=b)break;
+  }
+  return s?a:b;
+}
+
+const own=(B,pk,i)=>B[i];
+const two=t=>(B,pk,i)=>B[i].m&&(pk.length?adj(pk[0],i)&&B[i].t==t.replace(B[pk[0]].t,''):t.includes(B[i].t));
+const pawn=(B,pk,i)=>B[i].t=='p';
+const become=t=>(B,pk)=>{const s=B[pk[0]].s,j=pk[pk.length-1];pk.forEach(i=>B[i]=null);B[j]={s,t,m:1}};
+const CARDS=[
+ ['Kỵ binh','Hiến 1 tốt: mã xuất hiện tại ô đó.',1,pawn,become('n')],
+ ['Pháo đài','Hiến 2 tốt đứng kề: ra xe không bị ăn từ thẳng phía trước.',2,(B,pk,i)=>B[i].t=='p'&&(!pk.length||adj(pk[0],i)),(B,pk)=>{become('r')(B,pk);B[pk[1]].sh=1}],
+ ['Tổng giám mục','Dung hợp mã + tượng đứng kề, cả hai đã từng đi.',2,two('nb'),become('a')],
+ ['Tể tướng','Dung hợp xe + mã đứng kề, cả hai đã từng đi.',2,two('rn'),become('c')],
+ ['Tử sĩ','Một tốt đã qua nửa bàn: ai ăn nó sẽ chết theo.',1,(B,pk,i)=>B[i].t=='p'&&(B[i].s?R(i)>3:R(i)<4),(B,[i])=>B[i]={...B[i],bomb:1}],
+ ['Tinh nhuệ','Một tốt được đi và ăn thêm như vua.',1,pawn,(B,[i])=>B[i]={...B[i],el:1}],
+ ['Thánh chiến','Hiến 2 tốt: tượng xuất hiện ở ô tốt chọn sau.',2,pawn,become('b')],
+ ['Nữ hoàng trở lại','Khi đã mất hậu: hiến 3 quân (trừ vua), ra hậu.',3,(B,pk,i)=>B[i].t!='k'&&!B.some(p=>p&&p.s==B[i].s&&p.t=='q'),become('q')]
+];
+let B,hands,side,vsAI=true,level=2,sel,card,pk,busy,over,msg,game=0;
+const $=id=>document.getElementById(id);
+const who=s=>vsAI?(s?'Máy':'Bạn'):(s?'Đen':'Trắng');
+const three=()=>[0,1,2,3,4,5,6,7].map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(a=>a[1]);
+function picks(s,id,pk){
+  const c=CARDS[id];
+  return B.map((p,i)=>i).filter(i=>{
+    if(!B[i]||B[i].s!=s||pk.includes(i)||!c[3](B,pk,i))return false;
+    const next=[...pk,i];
+    if(next.length<c[2])return picks(s,id,next).length>0;
+    const n=B.slice();c[4](n,next);return !inCheck(n,s);
+  });
+}
+function combos(s,id,pk=[]){
+  return picks(s,id,pk).flatMap(i=>pk.length+1<CARDS[id][2]?combos(s,id,[...pk,i]):[[...pk,i]]);
+}
+function targets(){
+  if(card!=null)return picks(side,hands[side][card],pk);
+  return sel!=null?legal(B,sel):[];
+}
+function start(){
+  game++;
+  B=Array(64).fill(null);
+  [...'rnbqkbnr'].forEach((t,c)=>{B[c]={s:1,t};B[8+c]={s:1,t:'p'};B[48+c]={s:0,t:'p'};B[56+c]={s:0,t}});
+  hands=[three(),three()];side=0;sel=card=null;pk=[];busy=over=0;half=0;seen={};last=[];hist=[];
+  msg='Trắng đi trước.';$('menu').hidden=true;$('game').hidden=false;draw();
+}
+function draw(){
+  const T=targets();
+  $('b').innerHTML='';
+  B.forEach((p,i)=>{
+    const e=document.createElement('button');
+    e.className=((R(i)+C(i))%2?'d':'')+(i==sel||pk.includes(i)?' on':'')+(last.includes(i)?' last':'')+(T.includes(i)?(card!=null?' on':' t'+(p?' cap':'')):'');
+    e.dataset.i=i;e.setAttribute('aria-label',name(i));
+    if(p&&p.t=='k'&&inCheck(B,p.s))e.classList.add('chk');
+    if(C(i)==0)e.innerHTML+=`<small>${8-R(i)}</small>`;
+    if(R(i)==7)e.innerHTML+=`<small class="f">${'abcdefgh'[C(i)]}</small>`;
+    if(p){
+      const mark=(p.t=='a'||p.t=='c'?'+♞':'')+(p.el?'★':'')+(p.bomb?'✸':'')+(p.sh?'▲':'');
+      e.innerHTML+=`<img alt="" draggable="false" src="${IMG[p.s+p.t]}">`+(mark?`<sup>${mark}</sup>`:'');
+    }
+    e.onpointerdown=ev=>{ev.preventDefault();tap(i)};e.onclick=ev=>{if(!ev.detail)tap(i)};$('b').append(e);
+  });
+  if(anim&&last.length){anim=0;const e=$('b').children[last[1]],m=e.querySelector('img');if(m)m.animate([{transform:`translate(${(C(last[0])-C(last[1]))*e.offsetWidth}px,${(R(last[0])-R(last[1]))*e.offsetHeight}px)`},{transform:'none'}],180)}
+  $('log').textContent='\u200E'+hist.join('  ');
+  $('s').textContent=msg;
+  for(const s of[0,1]){
+    $('n'+s).textContent=who(s)+(s==side&&!over?' (đang đi)':'');
+    $('h'+s).innerHTML='';
+    hands[s].forEach((id,k)=>{
+      const e=document.createElement('button'),c=CARDS[id];
+      e.className='c'+(s==side&&card===k?' on':'');
+      e.innerHTML=`<b>${c[0]}</b>${c[1]}`;
+      e.disabled=s!=side||busy||over||(vsAI&&s==1);
+      e.onclick=()=>{card=card===k?null:k;sel=null;pk=[];msg=card==null?'Đã hủy.':targets().length?'Chọn quân làm nguyên liệu (ô viền vàng).':'Chưa đủ điều kiện cho lá này.';draw()};
+      $('h'+s).append(e);
+    });
+  }
+}
+function useCard(k,list){
+  const c=CARDS[hands[side][k]];
+  B=B.slice();c[4](B,list);half=0;last=list.slice(-1);hist.push(c[0]+'@'+name(last[0]));hands[side].splice(k,1);sound();
+}
+function tap(i){
+  if(busy||over)return;
+  if(card!=null){
+    if(!targets().includes(i))return;
+    pk.push(i);
+    if(pk.length<CARDS[hands[side][card]][2])return draw();
+    useCard(card,pk);card=null;pk=[];
+    return end();
+  }
+  if(sel!=null&&B[sel].s==side&&targets().includes(i)){
+    const from=sel,done=t=>{play(from,i,t);sel=null;busy=0;end()};
+    if(B[from].t!='p'||R(i)!=(side?7:0))return done();
+    busy=1;msg='Phong cấp thành quân nào?';draw();
+    const box=$('h'+side);box.innerHTML='';
+    for(const t of 'qrbn'){const e=document.createElement('button');e.className='btn';e.setAttribute('aria-label',{q:'Hậu',r:'Xe',b:'Tượng',n:'Mã'}[t]);e.innerHTML=`<img alt="" width="48" height="48" src="${IMG[side+t]}">`;e.onclick=()=>done(t);box.append(e)}
+    return;
+  }
+  sel=B[i]&&B[i].s==side?i:null;draw();
+}
+function beep(){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=740;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.25)}catch(e){}}
+function drawReason(s){
+  const key=s+'|'+B.ep+'|'+hands.join('/')+'|'+B.map(p=>p?p.s+p.t+(p.sh||'')+(p.bomb||'')+(p.el||'')+('kr'.includes(p.t)&&!p.m?'c':''):'').join();
+  seen[key]=(seen[key]||0)+1;
+  if(seen[key]>=3)return 'lặp lại thế cờ 3 lần';
+  if(half>=100)return 'luật 50 nước';
+  const x=B.map((p,i)=>p&&p.t!='k'?{t:p.t,c:(R(i)+C(i))%2}:0).filter(Boolean);
+  if(!x.length||(x.length==1&&'nb'.includes(x[0].t))||x.every(q=>q.t=='b'&&q.c==x[0].c))return 'không đủ quân để chiếu hết';
+}
+function end(){
+  side=1-side;
+  const check=inCheck(B,side);
+  const can=B.some((p,i)=>p&&p.s==side&&legal(B,i).length)||hands[side].some(id=>picks(side,id,[]).length);
+  const why=can?drawReason(side):!check&&'hết nước đi';
+  if(!can||why){
+    over=1;busy=0;
+    msg=why?'Hòa: '+why+'.':'Chiếu hết! '+who(1-side)+' thắng.';
+    return draw();
+  }
+  msg=(check?'Chiếu! ':'')+'Lượt của '+who(side)+'.';
+  if(check)beep();
+  busy=vsAI&&side==1;draw();
+  if(busy){const g=game;setTimeout(()=>{if(g==game)think()},300)}
+}
+function think(){
+  let best,v=-Infinity;
+  const test=(n,act)=>{
+    const x=search(n,level-1,0,-Infinity,Infinity)+Math.random()*(level<3?40:8);
+    if(x>v){v=x;best=act}
+  };
+  for(const[i,j]of all(B,1))if(legal(B,i).includes(j))test(apply(B,i,j),()=>play(i,j));
+  hands[1].forEach((id,k)=>combos(1,id).forEach(list=>{const n=B.slice();CARDS[id][4](n,list);test(n,()=>useCard(k,list))}));
+  best();busy=0;end();
+}
+document.addEventListener('pointerup',ev=>{const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('#b button');if(t&&sel!=null&&card==null&&+t.dataset.i!=sel&&targets().includes(+t.dataset.i))tap(+t.dataset.i)});
+[['ai1',1],['ai2',2],['ai3',3],['pvp',0]].forEach(([id,l])=>$(id).onclick=()=>{vsAI=!!l;level=l;start()});
+$('r').onclick=start;
+$('back').onclick=()=>{game++;$('menu').hidden=false;$('game').hidden=true;$('s').textContent=''};
+</script></body></html>

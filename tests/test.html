@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Unit Tests — Cờ Bài Yu-Gi-Oh</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #13111c; color: #f3f1fb; padding: 20px; }
+    .pass { color: #4ade80; }
+    .fail { color: #f87171; font-weight: 700; }
+    pre { background: #1d1a2b; padding: 12px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Unit Tests: Chess × Yu-Gi-Oh</h1>
+  <div id="summary">Running...</div>
+  <ul id="results"></ul>
+  <script type="module">
+    import { createInitialBoard, legalMoves, applyMove, inCheck } from '../src/core/chess.js';
+    import { CARD_MAP, getValidCardPicks } from '../src/core/cards.js';
+    import { STARTER_DECKS, validateDeck } from '../src/core/decks.js';
+    import { saveMatchRecord, loadMatchHistory, clearMatchHistory, getMatchStats } from '../src/core/history.js';
+    import { GameEngine } from '../src/core/engine.js';
+    import { chooseMainAction, chooseBattleMove, shouldActivateTrap } from '../src/core/ai.js';
+
+    const results = [];
+    function test(name, fn) {
+      try {
+        fn();
+        results.push({ name, ok: true });
+      } catch (err) {
+        results.push({ name, ok: false, error: err.message });
+      }
+    }
+    function assert(cond, msg) {
+      if (!cond) throw new Error(msg || 'Assertion failed');
+    }
+
+    test('Initial board has 20 legal moves for White', () => {
+      const B = createInitialBoard();
+      let total = 0;
+      for (let i = 0; i < 64; i++) {
+        if (B[i] && B[i].s === 0) total += legalMoves(B, i).length;
+      }
+      assert(total === 20, `Expected 20, got ${total}`);
+    });
+
+    test('Starter decks all pass 20-card validation', () => {
+      for (const d of STARTER_DECKS) {
+        const res = validateDeck(d.cards);
+        assert(res.ok, `${d.id}: ${res.error}`);
+      }
+    });
+
+    test('Cavalry & Archbishop fusion work properly', () => {
+      const eng = new GameEngine({ vsAI: false });
+      // White Knight on b1 (57) -> c3 (42), Bishop on c1 (58) -> need moved adjacent
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 }; // Extra Rook so it's not K+N vs K insufficient material draw
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[50] = { s: 0, t: 'n', m: 1 };
+      eng.B[51] = { s: 0, t: 'b', m: 1 };
+      const picks = getValidCardPicks(eng.B, 0, 'archbishop');
+      assert(picks.includes(50) && picks.includes(51), 'Both Knight and Bishop should be valid picks');
+      eng.hands[0] = ['archbishop'];
+      eng.playCard(0, [50, 51]);
+      assert(eng.B[51]?.t === 'a' && eng.B[50] === null, 'Archbishop should fuse onto 51');
+    });
+
+    test('Freeze locks enemy piece for 1 turn then unfreezes (blocked on Turn 1 White)', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.hands[0] = ['freeze'];
+      const t1 = eng.playCard(0, [6]);
+      assert(!t1.ok, 'Turn 1 White should not cast Freeze');
+      eng.turn = 2;
+      // Queen at d8 (3) cannot be frozen; Knight at g8 (6) can
+      const picks = getValidCardPicks(eng.B, 0, 'freeze');
+      assert(!picks.includes(3) && picks.includes(6), 'Freeze should target Knight but not Queen');
+      eng.playCard(0, [6]);
+      assert(eng.B[6].frozen === 1, 'Black knight should be frozen');
+      eng.playMove(52, 36);
+      assert(eng.side === 1, 'Should be Black turn');
+      assert(legalMoves(eng.B, 6).length === 0, 'Frozen knight cannot move');
+      eng.playMove(8, 16);
+      assert(!eng.B[6].frozen, 'Frozen knight should unfreeze after Black completes turn');
+    });
+
+    test('Monster Reborn revives Rook (ignoring Fusion) from Graveyard', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.graveyards[0] = ['a', 'n', 'r'];
+      eng.B[49] = null; // empty b2
+      eng.hands[0] = ['monster_reborn'];
+      const picks = getValidCardPicks(eng.B, 0, 'monster_reborn', [], eng.graveyards[0]);
+      assert(picks.includes(49), 'Empty home square b2 should be valid');
+      eng.playCard(0, [49]);
+      assert(eng.B[49]?.t === 'r' && eng.B[49]?.s === 0, 'Rook should revive at b2');
+      assert(eng.graveyards[0].length === 2, 'Only Rook removed from graveyard');
+    });
+
+    test('Limit-1 prevents 2nd Archbishop and Hand Limit is 3 with cycleCard', () => {
+      const eng = new GameEngine({ vsAI: false });
+      assert(eng.hands[0].length === 3, 'Starting hand should be 3');
+      eng.drawCard(0);
+      assert(eng.hands[0].length === 3, 'Hand should not exceed 3');
+      const prevLen = eng.decks[0].length;
+      const cyc = eng.cycleCard(0);
+      assert(cyc.ok && eng.hands[0].length === 3 && eng.decks[0].length === prevLen - 1, 'cycleCard should discard 1 and draw 1');
+
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 }; // Extra Rook so it's not K+N vs K insufficient material draw
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[40] = { s: 0, t: 'a', m: 1 }; // already has 1 Archbishop
+      eng.B[50] = { s: 0, t: 'n', m: 1 };
+      eng.B[51] = { s: 0, t: 'b', m: 1 };
+      assert(getValidCardPicks(eng.B, 0, 'archbishop').length === 0, 'Cannot summon 2nd Archbishop');
+    });
+
+    test('Trap: Negate Attack prevents Queen capture', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 }; // Extra Rook so it's not K+N vs K insufficient material draw
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[27] = { s: 0, t: 'r', m: 1 }; // White Rook d5
+      eng.B[3] = { s: 1, t: 'q', m: 1 };  // Black Queen d8
+      eng.traps[1] = ['negate_attack'];
+      eng.phase = 'BATTLE';
+      const res = eng.playMove(27, 3);
+      assert(res.trapPrompt && eng.phase === 'TRAP_PROMPT', 'Should prompt Negate Attack');
+      eng.resolveTrapDecision(true);
+      assert(eng.B[3]?.t === 'q' && eng.B[27]?.t === 'r', 'Capture should be negated');
+      assert(eng.traps[1].length === 0, 'Trap should be consumed');
+    });
+
+    test('Trap: Mirror Force destroys capturing Rook', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 }; // Extra Rook so it's not K+N vs K insufficient material draw
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[27] = { s: 0, t: 'r', m: 1 }; // White Rook d5
+      eng.B[19] = { s: 1, t: 'n', m: 1 }; // Black Knight d6
+      eng.traps[1] = ['mirror_force'];
+      eng.phase = 'BATTLE';
+      eng.playMove(27, 19);
+      assert(eng.phase === 'TRAP_PROMPT', 'Should prompt Mirror Force');
+      eng.resolveTrapDecision(true);
+      assert(eng.B[19] === null && eng.B[27] === null, 'Both captured Knight and attacking Rook destroyed');
+    });
+
+    test('Trap: Magic Jammer negates Spell', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.traps[1] = ['magic_jammer'];
+      eng.hands[0] = ['elite'];
+      const res = eng.playCard(0, [52]);
+      assert(res.trapPrompt && eng.phase === 'TRAP_PROMPT', 'Should prompt Magic Jammer');
+      eng.resolveTrapDecision(true);
+      assert(!eng.B[52].el, 'Elite spell should be negated');
+      assert(eng.phase === 'BATTLE', 'Should advance to BATTLE after negated spell');
+    });
+
+    test('Match History saves, calculates stats, and clears', () => {
+      clearMatchHistory();
+      saveMatchRecord({ modeLabel: 'Máy: Vừa', result: 'win', resultText: 'Chiếu hết!', turns: 12, logs: ['e2-e4'] });
+      saveMatchRecord({ modeLabel: 'Máy: Khó', result: 'draw', resultText: 'Hòa', turns: 40, logs: ['d2-d4'] });
+      const hist = loadMatchHistory();
+      assert(hist.length === 2, `Expected 2 records, got ${hist.length}`);
+      const st = getMatchStats(hist);
+      assert(st.total === 2 && st.wins === 1 && st.draws === 1, 'Stats mismatch');
+      clearMatchHistory();
+      assert(loadMatchHistory().length === 0, 'History should be empty after clear');
+    });
+
+    test('Custom Rule: Main-phase card creating check ends turn (no direct King capture)', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 }; // Extra Rook so it's not K+N vs K insufficient material draw
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[12] = { s: 0, t: 'p', m: 1 }; // e7 pawn
+      // Check legalMoves never includes enemy king on e8 (4)
+      assert(!legalMoves(eng.B, 12).includes(4), 'legalMoves must never capture enemy King');
+      eng.hands[0] = ['cavalry'];
+      // Promote pawn at e7? No, Cavalry turns pawn on e7 (12) into Knight, Wait: Knight on e7 doesn't check e8.
+      // Put pawn on d6 (19): Knight on d6 (19) checks King on e8 (4)!
+      eng.B[12] = null;
+      eng.B[19] = { s: 0, t: 'p', m: 1 };
+      eng.playCard(0, [19]);
+      assert(eng.B[19].t === 'n', 'Pawn became Knight at d6');
+      assert(inCheck(eng.B, 1), 'Black King should be in check');
+      assert(eng.side === 1 && eng.phase === 'MAIN', 'Turn must immediately pass to Black to answer check');
+    });
+
+    test('Custom Rule: Trap Hole triggers on card summon into opponent half', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 }; // Extra Rook so it's not K+N vs K insufficient material draw
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[24] = { s: 0, t: 'p', m: 1 }; // a5 (in Black half, row 3 < 4)
+      eng.traps[1] = ['trap_hole'];
+      eng.hands[0] = ['cavalry'];
+      const res = eng.playCard(0, [24]);
+      assert(res.trapPrompt && eng.phase === 'TRAP_PROMPT', 'Trap Hole should trigger on summon in opp half');
+      eng.resolveTrapDecision(true);
+      assert(eng.B[24].t === 'n' && eng.B[24].frozen === 1, 'Summoned Knight should be frozen by Trap Hole');
+    });
+
+    test('Tempo Balance: Heavy card ends turn immediately; Quick card enters Battle Phase', () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 };
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      eng.B[48] = { s: 0, t: 'p', m: 1 };
+      eng.B[49] = { s: 0, t: 'p', m: 1 };
+      eng.hands[0] = ['fortress']; // Heavy card
+      eng.playCard(0, [48, 49]);
+      assert(eng.B[49]?.t === 'r' && eng.B[49]?.sh === 1, 'Fortress should summon shielded Rook');
+      assert(eng.side === 1 && eng.phase === 'MAIN', 'Heavy card must skip Battle Phase and pass turn to Black');
+
+      // Quick card on Black side
+      eng.B[8] = { s: 1, t: 'p', m: 1 };
+      eng.hands[1] = ['cavalry']; // Quick card
+      eng.playCard(0, [8]);
+      assert(eng.side === 1 && eng.phase === 'BATTLE', 'Quick card must advance to Battle Phase');
+    });
+
+    test('Balance Stress Test: 10 AI-vs-AI games (50 half-turns each) run cleanly', () => {
+      let cardsPlayed = 0;
+      let heavyPlayed = 0;
+      let trapsTriggered = 0;
+      let whiteWins = 0, blackWins = 0, draws = 0;
+      for (let g = 0; g < 10; g++) {
+        const d0 = STARTER_DECKS[g % 3].cards;
+        const d1 = STARTER_DECKS[(g + 1) % 3].cards;
+        const eng = new GameEngine({ vsAI: true, aiLevel: 2, decks: [d0, d1] });
+        for (let step = 0; step < 50 && eng.phase !== 'GAME_OVER'; step++) {
+          if (eng.phase === 'MAIN') {
+            const act = chooseMainAction(eng, 2);
+            if (act.action === 'card') {
+              cardsPlayed++;
+              if (CARD_MAP[eng.hands[eng.side][act.handIdx]]?.speed === 'heavy') heavyPlayed++;
+              eng.playCard(act.handIdx, act.picks);
+            } else if (act.action === 'trap') {
+              eng.setTrap(act.handIdx);
+            } else {
+              eng.enterBattlePhase();
+            }
+          }
+          if (eng.phase === 'TRAP_PROMPT') {
+            trapsTriggered++;
+            eng.resolveTrapDecision(shouldActivateTrap(eng, eng.pendingTrap));
+          }
+          if (eng.phase === 'BATTLE') {
+            const mv = chooseBattleMove(eng, 2);
+            if (mv) eng.playMove(mv[0], mv[1]);
+          }
+          if (eng.phase === 'TRAP_PROMPT') {
+            trapsTriggered++;
+            eng.resolveTrapDecision(shouldActivateTrap(eng, eng.pendingTrap));
+          }
+        }
+        if (eng.winner === 0) whiteWins++;
+        else if (eng.winner === 1) blackWins++;
+        else draws++;
+      }
+      assert(cardsPlayed > 0, `Expected AI to play cards across 10 games, got ${cardsPlayed}`);
+      document.getElementById('summary').dataset.balance = JSON.stringify({
+        cardsPlayed, heavyPlayed, trapsTriggered, whiteWins, blackWins, draws
+      });
+    });
+
+    test('Engine toJSON / fromJSON round-trip preserves match state', () => {
+      const eng = new GameEngine({ vsAI: true, aiLevel: 2 });
+      eng.playMove(52, 36);
+      const snap = JSON.parse(JSON.stringify(eng.toJSON()));
+      const restored = GameEngine.fromJSON(snap);
+      assert(restored.side === eng.side && restored.turn === eng.turn, 'Side/turn mismatch');
+      assert(restored.B[36]?.t === 'p' && restored.B[52] === null, 'Board state mismatch');
+      assert(restored.logs.length === eng.logs.length, 'Logs length mismatch');
+    });
+
+    test('Online P2P sync: Host processes Guest action & preserves TRAP_PROMPT metadata', () => {
+      const host = new GameEngine({ vsAI: false });
+      host.B[11] = null; // Clear d7 pawn so Rook on d5 can capture Queen on d8
+      host.B[27] = { s: 0, t: 'r', m: 1 };
+      host.B[3] = { s: 1, t: 'q', m: 1 };
+      host.traps[1] = ['negate_attack'];
+      host.phase = 'BATTLE';
+      host.playMove(27, 3);
+      const netSnap = JSON.parse(JSON.stringify(host.toJSON()));
+      const guestView = GameEngine.fromJSON(netSnap, true);
+      assert(guestView.phase === 'TRAP_PROMPT', 'Guest should see TRAP_PROMPT');
+      assert(guestView.pendingTrap?.trapOwner === 1 && guestView.pendingTrap?.trapId === 'negate_attack', 'Guest must receive trap metadata');
+      host.resolveTrapDecision(true);
+      const afterSnap = JSON.parse(JSON.stringify(host.toJSON()));
+      const guestAfter = GameEngine.fromJSON(afterSnap, true);
+      assert(guestAfter.B[3]?.t === 'q' && guestAfter.traps[1].length === 0, 'Guest state must sync after Host resolves trap');
+    });
+
+    const passed = results.filter((r) => r.ok).length;
+    document.getElementById('summary').innerHTML =
+      `<strong class="${passed === results.length ? 'pass' : 'fail'}">${passed}/${results.length} tests passed</strong>`;
+    document.getElementById('results').innerHTML = results
+      .map((r) => `<li class="${r.ok ? 'pass' : 'fail'}">${r.ok ? 'PASS' : 'FAIL'}: ${r.name}${r.error ? ' — ' + r.error : ''}</li>`)
+      .join('');
+    window.__TEST_SUMMARY__ = { passed, total: results.length, results };
+  </script>
+</body>
+</html>

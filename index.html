@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Cờ Bài Yu-Gi-Oh — Chess × TCG</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <h1>Cờ Bài × Yu-Gi-Oh</h1>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="openRulesBtn" class="btn btn-secondary btn-sm" type="button">Bộ Quy Tắc</button>
+        <button id="themeBtn" class="btn btn-secondary btn-sm" type="button">Đổi màu bàn cờ</button>
+      </div>
+    </div>
+    <p id="statusMsg" class="subtitle">Kết hợp Cờ Vua 8×8 với Dung hợp, Phép thuật &amp; Bẫy úp.</p>
+
+    <!-- Main Menu -->
+    <section id="menu" class="menu-card">
+      <div class="menu-group">
+        <label for="deckSelect0">Bộ bài của bạn (Trắng / 20 lá):</label>
+        <select id="deckSelect0"></select>
+      </div>
+      <div class="menu-group">
+        <label for="deckSelect1">Bộ bài đối thủ (Đen / 20 lá):</label>
+        <select id="deckSelect1"></select>
+      </div>
+
+      <button class="btn" id="resumeBtn" type="button" hidden style="background:#b45309;box-shadow:0 3px #78350f;">
+        Tiếp tục ván đang chơi
+      </button>
+      <button class="btn" id="openDeckBuilder" type="button" style="background:var(--surface-2);border:1px solid var(--border);box-shadow:none;">
+        Xây dựng Bộ bài riêng (Deck Builder)
+      </button>
+      <button class="btn" id="openHistoryBtn" type="button" style="background:var(--surface-2);border:1px solid var(--border);box-shadow:none;">
+        Lịch sử đấu
+      </button>
+
+      <div style="display:grid;gap:8px;margin-top:4px;">
+        <button class="btn" data-mode="1" type="button">Đánh với Máy: Dễ</button>
+        <button class="btn" data-mode="2" type="button">Đánh với Máy: Vừa</button>
+        <button class="btn" data-mode="3" type="button">Đánh với Máy: Khó</button>
+        <button class="btn" data-mode="0" type="button" style="background:#0f766e;box-shadow:0 3px #115e59;">2 Người chơi (Cùng 1 máy)</button>
+        <button class="btn" id="openOnlineBtn" type="button" style="background:#2563eb;box-shadow:0 3px #1d4ed8;">Chơi Online với Bạn (P2P 0đ)</button>
+      </div>
+    </section>
+
+    <!-- Duel Arena -->
+    <section id="game" hidden>
+      <div class="phase-bar">
+        <div class="phases">
+          <span class="phase-pill" data-phase="MAIN">Main Phase (Bài / Úp Bẫy)</span>
+          <span class="phase-pill" data-phase="BATTLE">Battle Phase (Đi cờ)</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="aiSpeedSel" aria-label="Tốc độ máy" class="btn btn-secondary btn-sm" style="padding:4px 8px;">
+            <option value="slow" selected>Máy: Chậm (dễ nhìn)</option>
+            <option value="normal">Máy: Vừa</option>
+            <option value="fast">Máy: Nhanh</option>
+          </select>
+          <button id="toBattleBtn" class="btn btn-sm" type="button">Sang Battle Phase</button>
+          <button id="restartBtn" class="btn btn-secondary btn-sm" type="button">Ván mới</button>
+          <button id="backBtn" class="btn btn-secondary btn-sm" type="button">Menu</button>
+        </div>
+      </div>
+
+      <div class="duel-layout">
+        <!-- Left Column: Board & Strips -->
+        <div>
+          <div class="player-strip" id="strip1">
+            <div class="player-meta">
+              <span class="player-name" id="name1">Đối thủ</span>
+              <span class="zone-badge" id="deck1">Deck: 20</span>
+              <button type="button" class="zone-badge zone-btn" id="grave1" title="Xem Nghĩa trang Đối thủ">Mộ: 0</button>
+            </div>
+            <div class="trap-slots" id="traps1"></div>
+          </div>
+
+          <div class="board-stage">
+            <div id="board" role="grid" aria-label="Bàn cờ 8x8"></div>
+            <div id="cardSpotlight" class="card-spotlight" aria-live="polite" hidden></div>
+          </div>
+
+          <div class="player-strip" id="strip0">
+            <div class="player-meta">
+              <span class="player-name" id="name0">Bạn</span>
+              <span class="zone-badge" id="deck0">Deck: 20</span>
+              <button type="button" class="zone-badge zone-btn" id="grave0" title="Xem Nghĩa trang của Bạn">Mộ: 0</button>
+            </div>
+            <div class="trap-slots" id="traps0"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Hands & Log -->
+        <div class="side-panel">
+          <div class="hand-wrap" id="handWrap1">
+            <div class="hand-title">
+              <span>Tay bài Đối thủ (Lộ bài kiểu Shogi · tối đa 3)</span>
+              <span id="handCount1">3/3 lá</span>
+            </div>
+            <div class="hand" id="hand1"></div>
+          </div>
+
+          <div class="hand-wrap" id="handWrap0">
+            <div class="hand-title">
+              <span>Tay bài của Bạn (tối đa 3)</span>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button id="cycleCardBtn" class="btn btn-secondary btn-sm" type="button" hidden>Đổi lá đang chọn</button>
+                <span id="handCount0">3/3 lá</span>
+              </div>
+            </div>
+            <div class="hand" id="hand0"></div>
+          </div>
+
+          <div class="hand-wrap">
+            <div class="hand-title">
+              <span>Nhật ký trong ván (Bạn &amp; Đối thủ)</span>
+            </div>
+            <div class="log-box" id="logBox"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Trap Response Modal (HITL / Player Decision) -->
+  <dialog id="trapDialog">
+    <h3 id="trapTitle" style="margin:0 0 8px;font-family:Alegreya,serif;">Kích hoạt Bẫy?</h3>
+    <p id="trapDesc" style="margin:0;color:var(--muted);"></p>
+    <div class="modal-actions">
+      <button id="trapNoBtn" class="btn btn-secondary" type="button">Bỏ qua (Giữ úp)</button>
+      <button id="trapYesBtn" class="btn" style="background:var(--trap);box-shadow:0 3px #9d174d;" type="button">Kích hoạt Bẫy!</button>
+    </div>
+  </dialog>
+
+  <!-- Pawn Promotion Modal -->
+  <dialog id="promoDialog">
+    <h3 style="margin:0;font-family:Alegreya,serif;">Phong cấp Tốt thành quân nào?</h3>
+    <div id="promoGrid" class="promo-grid"></div>
+  </dialog>
+
+  <!-- Deck Builder Modal -->
+  <dialog id="deckDialog">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h3 style="margin:0;font-family:Alegreya,serif;">Deck Builder (<span id="deckCount">0</span>/20 lá)</h3>
+      <button id="deckClearBtn" class="btn btn-secondary btn-sm" type="button">Xóa hết</button>
+    </div>
+    <p id="deckError" style="margin:6px 0 0;color:#fca5a5;font-size:12px;min-height:1.2em;"></p>
+    <div id="deckGrid" class="deck-grid"></div>
+    <div class="modal-actions">
+      <button id="deckCancelBtn" class="btn btn-secondary" type="button">Đóng</button>
+      <button id="deckSaveBtn" class="btn" type="button">Lưu Bộ Bài (localStorage)</button>
+    </div>
+  </dialog>
+
+  <!-- Match History Modal -->
+  <dialog id="historyDialog">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h3 style="margin:0;font-family:Alegreya,serif;">Lịch sử đấu</h3>
+      <button id="historyClearBtn" class="btn btn-secondary btn-sm" type="button">Xóa lịch sử</button>
+    </div>
+    <div id="historyStats" class="history-stats"></div>
+    <div id="historyList" class="history-list"></div>
+    <div class="modal-actions">
+      <button id="historyCloseBtn" class="btn" type="button">Đóng</button>
+    </div>
+  </dialog>
+
+  <!-- Graveyard Inspector Modal -->
+  <dialog id="graveDialog">
+    <h3 id="graveTitle" style="margin:0 0 10px;font-family:'Playfair Display',serif;">Nghĩa trang (Mộ)</h3>
+    <div id="graveContent" class="rules-list"></div>
+    <div class="modal-actions">
+      <button id="graveCloseBtn" class="btn" type="button">Đóng</button>
+    </div>
+  </dialog>
+
+  <!-- Custom Card-Chess Rules Modal -->
+  <dialog id="rulesDialog">
+    <h3 style="margin:0 0 10px;font-family:'Playfair Display',serif;">Bộ Quy Tắc Riêng: Cờ Bài × Yu-Gi-Oh</h3>
+    <div class="rules-list">
+      <div><b>1. Hai Tốc Độ Thẻ Bài:</b> Mỗi lượt gồm <i>Main Phase</i> và <i>Battle Phase</i>. <b>Thẻ Nhanh</b> cho phép vừa dùng bài vừa đi cờ. <b>Thẻ Trọng (Thay nước đi)</b> gồm <i>Pháo Đài, Tổng Giám Mục, Tể Tướng, Nữ Hoàng Trở Lại, Hồi Sinh Từ Mộ</i> — kích hoạt xong sẽ <b>kết thúc lượt ngay</b> (bỏ qua Battle Phase).</div>
+      <div><b>2. Lộ bài Shogi &amp; Bẫy úp:</b> Tay bài tối đa <b>3 lá</b> và lộ cho cả hai bên. Khi tay đủ 3 lá và Deck còn bài, có thể bỏ 1 lá để rút lá mới. Lá Bẫy đặt xuống <i>Trap Zone</i> (tối đa 2 ô) sẽ úp mặt.</div>
+      <div><b>3. Quy tắc Chiếu bằng thẻ bài:</b> Không lá bài nào được để Vua mình bị chiếu. Nếu bạn dùng bài ở Main Phase khiến Vua địch bị chiếu, lượt sẽ <b>chuyển ngay</b> sang đối phương giải chiếu (không đi thêm nước cờ ở Battle Phase).</div>
+      <div><b>4. Quy tắc Bẫy phản ứng:</b> <i>Hố Sập</i> kích hoạt cả khi địch đi quân hoặc triệu hồi quân mới sang nửa sân mình (xóa buff và đóng băng 1 lượt). <i>Khiên Thánh</i> chặn nước ăn Hậu/Xe/Tể Tướng; <i>Gương Phản Đòn</i> hủy luôn quân tấn công; <i>Phản Phép</i> chặn mọi Spell.</div>
+      <div><b>5. Quy tắc Buff &amp; Tương tác:</b> <i>Tử Sĩ (✸)</i> làm quân ăn nó nổ cùng (Vua không thể ăn Tử Sĩ). <i>Pháo Đài (▲)</i> không bị ăn từ thẳng phía trước. <i>Băng Giá (❄)</i> khóa quân thường 1 lượt (không khóa được Hậu/Dung hợp) và chỉ dùng được từ Lượt 2 trở đi.</div>
+      <div><b>6. Giới hạn Dung hợp &amp; Mộ:</b> Mỗi bên chỉ được có tối đa <b>1 Tổng Giám Mục</b> và <b>1 Tể Tướng</b> trên bàn cùng lúc. <i>Hồi Sinh Từ Mộ</i> chỉ hồi sinh Xe, Tượng, hoặc Mã.</div>
+    </div>
+    <div class="modal-actions">
+      <button id="rulesCloseBtn" class="btn" type="button">Đã hiểu</button>
+    </div>
+  </dialog>
+
+  <!-- Online P2P Modal -->
+  <dialog id="onlineDialog">
+    <h3 style="margin:0 0 8px;font-family:'Playfair Display',serif;">Chơi Online P2P (Miễn phí 0đ)</h3>
+    <p id="onlineStatus" style="margin:0 0 12px;color:var(--muted);font-size:12.5px;">Tạo phòng mới để lấy mã gửi bạn bè, hoặc nhập mã phòng để tham gia.</p>
+    <div class="rules-list">
+      <div>
+        <b>1. Chủ phòng (Cầm quân Trắng):</b>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button id="createRoomBtn" class="btn btn-sm" type="button">Tạo Phòng Mới</button>
+          <button id="copyRoomLinkBtn" class="btn btn-secondary btn-sm" type="button" hidden>Copy Link Mời</button>
+        </div>
+        <div id="hostRoomCode" style="margin-top:8px;font-weight:700;color:var(--accent);"></div>
+      </div>
+      <div>
+        <b>2. Vào phòng bạn bè (Cầm quân Đen):</b>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input id="joinRoomInput" type="text" placeholder="VD: COBAI-4829" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;" />
+          <button id="joinRoomBtn" class="btn btn-sm" type="button">Vào Phòng</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button id="onlineCloseBtn" class="btn btn-secondary" type="button">Đóng</button>
+    </div>
+  </dialog>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
