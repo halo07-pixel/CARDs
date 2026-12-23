@@ -301,11 +301,15 @@ export class GameEngine {
    * Executes a chess move during MAIN (auto-advances) or BATTLE phase.
    */
   playMove(from, to, promo) {
-    if (this.phase === 'MAIN') {
-      this.phase = 'BATTLE';
-    }
-    if (this.phase !== 'BATTLE') return { ok: false, error: 'Chưa đến Battle Phase.' };
-    if (!legalMoves(this.B, from).includes(to)) return { ok: false, error: 'Nước đi không hợp lệ.' };
+    if (this.phase !== 'MAIN' && this.phase !== 'BATTLE') return { ok: false, error: 'Chưa đến Battle Phase.' };
+    // Moves may come from the network: check owner, target and promotion before changing anything
+    const legal =
+      Number.isInteger(from) &&
+      this.B[from]?.s === this.side &&
+      legalMoves(this.B, from).includes(to) &&
+      (promo == null || ['q', 'r', 'b', 'n'].includes(promo));
+    if (!legal) return { ok: false, error: 'Nước đi không hợp lệ.' };
+    this.phase = 'BATTLE';
 
     const movingPiece = this.B[from];
     const captured = this.B[to];

@@ -539,6 +539,20 @@
       assert(resultCode('draw', { vsAI: false, mySide: 1 }) === 'draw', 'Draw');
     });
 
+    test('Engine rejects illegal moves and promotions', () => {
+      const eng = quietBoard({ c7: pc(0, 'p'), h7: pc(1, 'p') });
+      const refused = (from, to, promo) => {
+        assert(!eng.playMove(from, to, promo).ok, `Accepted ${from}-${to} ${promo}`);
+        assert(eng.side === 0 && eng.phase === 'MAIN', 'A refused move must change nothing');
+      };
+      refused(sq('h7'), sq('h6')); // opponent's piece
+      refused(sq('d4'), sq('d5')); // empty square
+      refused(sq('a1'), sq('h8')); // not reachable
+      refused('a1', sq('a2'));
+      for (const promo of ['k', 'p', 'a', 'c', 'x']) refused(sq('c7'), sq('c8'), promo);
+      assert(eng.playMove(sq('c7'), sq('c8'), 'n').ok && eng.B[sq('c8')].t === 'n', 'Legal promotion still works');
+    });
+
     const appSource = await (await fetch('../src/ui/app.js')).text();
     test('app.js contains the Online P2P block only once', () => {
       const count = appSource.split('// === Online P2P Multiplayer ===').length - 1;
