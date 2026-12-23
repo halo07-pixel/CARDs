@@ -307,6 +307,48 @@
       assert(guestAfter.B[3]?.t === 'q' && guestAfter.traps[1].length === 0, 'Guest state must sync after Host resolves trap');
     });
 
+    const setupQuickCardBoard = () => {
+      const eng = new GameEngine({ vsAI: false });
+      eng.B = Array(64).fill(null);
+      eng.B.ep = null;
+      eng.B[60] = { s: 0, t: 'k', m: 0 };
+      eng.B[56] = { s: 0, t: 'r', m: 0 };
+      eng.B[4] = { s: 1, t: 'k', m: 0 };
+      return eng;
+    };
+
+    for (const activate of [true, false]) {
+      const answer = activate ? 'activated' : 'declined';
+
+      test(`Quick card + Trap Hole ${answer}: match continues to Battle Phase`, () => {
+        const eng = setupQuickCardBoard();
+        eng.B[24] = { s: 0, t: 'p', m: 1 };
+        eng.traps[1] = ['trap_hole'];
+        eng.hands[0] = ['cavalry'];
+        eng.playCard(0, [24]);
+        eng.resolveTrapDecision(activate);
+        assert(eng.phase === 'BATTLE', `Expected BATTLE, got ${eng.phase}`);
+        assert(eng.playMove(60, 52).ok && eng.side === 1, 'Player should be able to move');
+      });
+
+      test(`Quick spell + Magic Jammer ${answer}: match continues to Battle Phase`, () => {
+        const eng = setupQuickCardBoard();
+        eng.B[48] = { s: 0, t: 'p', m: 0 };
+        eng.traps[1] = ['magic_jammer'];
+        eng.hands[0] = ['elite'];
+        eng.playCard(0, [48]);
+        eng.resolveTrapDecision(activate);
+        assert(eng.phase === 'BATTLE', `Expected BATTLE, got ${eng.phase}`);
+        assert(eng.playMove(60, 52).ok && eng.side === 1, 'Player should be able to move');
+      });
+    }
+
+    const appSource = await (await fetch('../src/ui/app.js')).text();
+    test('app.js contains the Online P2P block only once', () => {
+      const count = appSource.split('// === Online P2P Multiplayer ===').length - 1;
+      assert(count === 1, `Expected 1 block, got ${count}`);
+    });
+
     const passed = results.filter((r) => r.ok).length;
     document.getElementById('summary').innerHTML =
       `<strong class="${passed === results.length ? 'pass' : 'fail'}">${passed}/${results.length} tests passed</strong>`;

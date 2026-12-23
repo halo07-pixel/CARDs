@@ -250,6 +250,8 @@ export class GameEngine {
       });
       return this._finishTurn();
     }
+    // May be called right after a Trap window: leave 'TRAP_PROMPT' before advancing
+    this.phase = 'MAIN';
     this.enterBattlePhase();
     return { ok: true };
   }
