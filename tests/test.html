@@ -18,7 +18,7 @@
     import { createInitialBoard, legalMoves, applyMove, inCheck, hasKing, hasAnyLegalMove } from '../src/core/chess.js';
     import { CARD_MAP, getValidCardPicks, getCardCombos } from '../src/core/cards.js';
     import { STARTER_DECKS, validateDeck } from '../src/core/decks.js';
-    import { saveMatchRecord, loadMatchHistory, clearMatchHistory, getMatchStats } from '../src/core/history.js';
+    import { saveMatchRecord, loadMatchHistory, clearMatchHistory, getMatchStats, resultCode } from '../src/core/history.js';
     import { GameEngine } from '../src/core/engine.js';
     import { chooseMainAction, chooseBattleMove, shouldActivateTrap } from '../src/core/ai.js';
 
@@ -210,7 +210,7 @@
       const res = eng.playCard(0, [24]);
       assert(res.trapPrompt && eng.phase === 'TRAP_PROMPT', 'Trap Hole should trigger on summon in opp half');
       eng.resolveTrapDecision(true);
-      assert(eng.B[24].t === 'n' && eng.B[24].frozen === 1, 'Summoned Knight should be frozen by Trap Hole');
+      assert(eng.B[24].t === 'n' && eng.B[24].frozen, 'Summoned Knight should be frozen by Trap Hole');
     });
 
     test('Tempo Balance: Heavy card ends turn immediately; Quick card enters Battle Phase', () => {
@@ -479,6 +479,65 @@
         }
       }
     }
+
+    // === Đợt 3 ===
+    const quietBoard = (extra) => position({ e1: pc(0, 'k'), a1: pc(0, 'r'), e8: pc(1, 'k'), ...extra });
+
+    test('Freeze wears off even when the victim plays a heavy card', () => {
+      const eng = quietBoard({ b8: pc(1, 'n'), a7: pc(1, 'p'), b7: pc(1, 'p') });
+      eng.hands = [['freeze'], ['fortress']];
+      eng.playCard(0, [sq('b8')]);
+      eng.playMove(sq('e1'), sq('e2'));
+      assert(eng.B[sq('b8')].frozen, 'Should still be frozen on its own turn');
+      assert(eng.playCard(0, [sq('a7'), sq('b7')]).ok && eng.side === 0, 'Heavy card should end the turn');
+      assert(!eng.B[sq('b8')].frozen, 'Knight should have thawed');
+    });
+
+    for (const [how, run] of [
+      ['a move', (eng) => { eng.playMove(sq('c4'), sq('c5')); }],
+      ['a quick card', (eng) => { eng.hands[0] = ['cavalry']; eng.playCard(0, [sq('c5')]); }]
+    ]) {
+      test(`Trap Hole after ${how} locks the piece through its owner's next turn`, () => {
+        const eng = quietBoard({ [how === 'a move' ? 'c4' : 'c5']: pc(0, how === 'a move' ? 'n' : 'p'), h7: pc(1, 'p') });
+        if (how === 'a move') eng.B[sq('c4')] = pc(0, 'r');
+        eng.traps[1] = ['trap_hole'];
+        run(eng);
+        eng.resolveTrapDecision(true);
+        if (eng.side === 0) eng.playMove(sq('e1'), sq('e2'));
+        assert(eng.B[sq('c5')].frozen, 'Frozen after the triggering turn');
+        eng.playMove(sq('h7'), sq('h6'));
+        assert(eng.side === 0 && legalMoves(eng.B, sq('c5')).length === 0, 'Locked on the next turn');
+        eng.playMove(sq('a1'), sq('a2'));
+        assert(!eng.B[sq('c5')].frozen, 'Thawed once that turn ends');
+      });
+    }
+
+    test('Engine rejects illegal card targets and keeps the card', () => {
+      const eng = quietBoard({ c2: pc(0, 'p') });
+      for (const picks of [[sq('e8')], [sq('e1')], [], [sq('c2'), sq('a1')], [99], undefined]) {
+        eng.hands[0] = ['cavalry'];
+        assert(!eng.playCard(0, picks).ok, `Accepted ${JSON.stringify(picks)}`);
+        assert(eng.hands[0].length === 1 && !eng.usedMainCard, 'Card must stay in hand');
+      }
+      assert(eng.B[sq('e8')].t === 'k', 'Enemy King untouched');
+      assert(eng.playCard(0, [sq('c2')]).ok, 'Legal target still works');
+    });
+
+    test('En passant on a Martyr Pawn destroys the attacker', () => {
+      const eng = quietBoard({ c2: pc(0, 'p', { bomb: 1 }), b4: pc(1, 'p') });
+      eng.playMove(sq('c2'), sq('c4'));
+      eng.playMove(sq('b4'), sq('c3'));
+      assert(!eng.B[sq('c3')] && !eng.B[sq('c4')], 'Both Pawns should be gone');
+    });
+
+    test('Online result is recorded from the local player side', () => {
+      assert(resultCode(1, { vsAI: false, mySide: 1 }) === 'win', 'Guest wins as Black');
+      assert(resultCode(0, { vsAI: false, mySide: 1 }) === 'loss', 'Guest loses');
+      assert(resultCode(0, { vsAI: false, mySide: 0 }) === 'win', 'Host wins');
+      assert(resultCode(0, { vsAI: true, mySide: null }) === 'win', 'Beats AI');
+      assert(resultCode(1, { vsAI: false, mySide: null }) === 'pvp_b', 'Local Black win');
+      assert(resultCode('draw', { vsAI: false, mySide: 1 }) === 'draw', 'Draw');
+    });
 
     const appSource = await (await fetch('../src/ui/app.js')).text();
     test('app.js contains the Online P2P block only once', () => {

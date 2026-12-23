@@ -173,6 +173,7 @@ export class GameEngine {
     if (this.turn === 1 && this.side === 0 && TURN1_RESTRICTED_SPELLS.has(cardId)) {
       return { ok: false, error: 'Lượt 1 của Trắng không được dùng Phép khống chế.' };
     }
+    if (!this._isValidPicks(cardId, picks)) return { ok: false, error: 'Mục tiêu không hợp lệ.' };
 
     // Remove from hand
     this.hands[this.side].splice(handIdx, 1);
@@ -202,6 +203,15 @@ export class GameEngine {
 
     const res = this._applyCardEffect(cardId, picks);
     return this._afterMainCard(res, cardId);
+  }
+
+  /** Targets may come from the network: check each one in the order it was picked. */
+  _isValidPicks(cardId, picks) {
+    if (!Array.isArray(picks) || picks.length !== CARD_MAP[cardId].picks) return false;
+    const graveyard = this.graveyards[this.side];
+    return picks.every((sq, n) =>
+      getValidCardPicks(this.B, this.side, cardId, picks.slice(0, n), graveyard).includes(sq)
+    );
   }
 
   _applyCardEffect(cardId, picks) {
@@ -302,16 +312,7 @@ export class GameEngine {
     const prevBoard = this.B;
     const opp = 1 - this.side;
 
-    // Unfreeze any pieces of `this.side` that have already waited out their 1-turn freeze
-    const cleanedBoard = cloneBoard(this.B);
-    cleanedBoard.ep = this.B.ep;
-    for (let k = 0; k < 64; k++) {
-      if (cleanedBoard[k] && cleanedBoard[k].s === this.side && cleanedBoard[k].frozen) {
-        delete cleanedBoard[k].frozen;
-      }
-    }
-
-    const nextBoard = applyMove(cleanedBoard, from, to, promo);
+    const nextBoard = applyMove(this.B, from, to, promo);
     const attackerSurvives = Boolean(nextBoard[to]);
 
     // Check capture traps first (Negate Attack or Mirror Force)
@@ -320,7 +321,7 @@ export class GameEngine {
         const t = CARD_MAP[tid];
         if (t?.trigger !== 'on_enemy_capture' || !t.canTrigger({ captured, attackerSurvives, movingPiece })) return false;
         // The attacker's King must not end up in check because of the trap
-        let result = cleanedBoard;
+        let result = prevBoard;
         if (tid === 'mirror_force') {
           result = cloneBoard(nextBoard);
           result[to] = null;
@@ -336,7 +337,7 @@ export class GameEngine {
           from,
           to,
           promo,
-          prevBoard: cleanedBoard,
+          prevBoard,
           nextBoard,
           movingPiece,
           captured
@@ -422,7 +423,7 @@ export class GameEngine {
           s: this.B[pt.sq].s,
           t: this.B[pt.sq].t,
           m: 1,
-          frozen: 1
+          frozen: 2
         };
       }
       return this._finalizeMainCardPhase(pt.cardId);
@@ -472,7 +473,7 @@ export class GameEngine {
           s: finalBoard[pt.to].s,
           t: finalBoard[pt.to].t,
           m: 1,
-          frozen: 1
+          frozen: 2
         };
       }
       this._commitMove(pt.from, pt.to, pt.movingPiece, pt.captured, finalBoard);
@@ -517,7 +518,21 @@ export class GameEngine {
     });
   }
 
+  /**
+   * `frozen` is the number of its owner's turn-ends a piece stays locked for. It drops however
+   * the turn ended (chess move, heavy card, pass).
+   */
+  _thaw(s) {
+    this.B.forEach((p, i) => {
+      if (!p || p.s !== s || !p.frozen) return;
+      const next = { ...p, frozen: p.frozen - 1 };
+      if (!next.frozen) delete next.frozen;
+      this.B[i] = next;
+    });
+  }
+
   _finishTurn() {
+    this._thaw(this.side);
     this.side = 1 - this.side;
     if (this.side === 0) this.turn++;
 

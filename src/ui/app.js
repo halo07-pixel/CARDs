@@ -1,7 +1,7 @@
 import { row, col, sqName, inCheck, legalMoves, PIECE_NAMES_VI } from '../core/chess.js';
 import { CARDS, CARD_MAP, getValidCardPicks } from '../core/cards.js';
 import { STARTER_DECKS, DECK_SIZE, MAX_COPIES, loadSavedDeck, saveCustomDeck, validateDeck } from '../core/decks.js';
-import { loadMatchHistory, saveMatchRecord, clearMatchHistory, getMatchStats } from '../core/history.js';
+import { loadMatchHistory, saveMatchRecord, clearMatchHistory, getMatchStats, resultCode } from '../core/history.js';
 import { GameEngine, MAX_HAND } from '../core/engine.js';
 import { chooseMainAction, chooseBattleMove, shouldActivateTrap } from '../core/ai.js';
 import { P2PClient, generateRoomCode } from '../core/net.js';
@@ -398,16 +398,7 @@ function render() {
     historySaved = true;
     localStorage.removeItem(ACTIVE_MATCH_KEY);
     updateResumeButton();
-    const resCode =
-      engine.winner === 'draw'
-        ? 'draw'
-        : engine.vsAI
-          ? engine.winner === 0
-            ? 'win'
-            : 'loss'
-          : engine.winner === 0
-            ? 'pvp_w'
-            : 'pvp_b';
+    const resCode = resultCode(engine.winner, { vsAI: engine.vsAI, mySide: netMode ? mySide : null });
     saveMatchRecord({
       modeLabel: currentModeLabel,
       deck0Name: currentDeckNames[0],

@@ -247,7 +247,7 @@ export const CARDS = [
     badge: '⛨',
     art: 'assets/cards/trap_hole.jpg',
     trigger: 'on_enemy_enter_half',
-    description: 'Bẫy úp: Khi quân địch tiến vào nửa bàn bên bạn (trừ Vua), đóng băng 1 lượt và xóa buff.',
+    description: 'Bẫy úp: Khi quân địch tiến vào nửa bàn bên bạn (trừ Vua), khóa quân đó hết lượt kế tiếp của chủ quân và xóa buff.',
     canTrigger: (ctx) => ctx.enteredHalf && ctx.movedPiece && ctx.movedPiece.t !== 'k'
   },
   {

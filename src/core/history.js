@@ -47,6 +47,17 @@ export function clearMatchHistory() {
   }
 }
 
+/**
+ * Result of a finished match. vsAI and Online are seen from the local player's side;
+ * a shared-screen match records which colour won.
+ */
+export function resultCode(winner, { vsAI, mySide }) {
+  if (winner === 'draw') return 'draw';
+  const me = vsAI ? 0 : mySide;
+  if (me == null) return winner === 0 ? 'pvp_w' : 'pvp_b';
+  return winner === me ? 'win' : 'loss';
+}
+
 export function getMatchStats(history) {
   const stats = { total: history.length, wins: 0, losses: 0, draws: 0 };
   for (const item of history) {

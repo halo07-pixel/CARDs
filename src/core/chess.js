@@ -160,7 +160,9 @@ export function applyMove(B, i, j, promo) {
 
   // En passant capture
   if (p.t === 'p' && j === B.ep) {
-    n[j + (p.s ? -8 : 8)] = null;
+    const taken = j + (p.s ? -8 : 8);
+    if (n[taken]?.bomb) n[j] = null; // Martyr also blows up an en passant attacker
+    n[taken] = null;
   }
   // Double pawn push sets ep
   if (p.t === 'p' && Math.abs(j - i) === 16) {
