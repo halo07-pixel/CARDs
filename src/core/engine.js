@@ -66,6 +66,16 @@ export class GameEngine {
     return false;
   }
 
+  /**
+   * A side without a legal move must play a card: nothing else may use up the Main Phase.
+   */
+  _noMoveError() {
+    if (hasAnyLegalMove(this.B, this.side)) return null;
+    const error = 'Không còn nước đi: hãy dùng lá bài giải chiếu hoặc mở đường.';
+    this.message = error;
+    return { ok: false, error };
+  }
+
   canCycleCard() {
     return this.canUseMainCard() && this.hands[this.side].length >= MAX_HAND && this.decks[this.side].length > 0;
   }
@@ -75,6 +85,8 @@ export class GameEngine {
     const cardId = this.hands[this.side][handIdx];
     const card = CARD_MAP[cardId];
     if (!card) return { ok: false, error: 'Lá bài không hợp lệ.' };
+    const stuck = this._noMoveError();
+    if (stuck) return stuck;
     this.hands[this.side].splice(handIdx, 1);
     this.cardGraveyards[this.side].push(cardId);
     this.drawCard(this.side);
@@ -94,10 +106,30 @@ export class GameEngine {
   }
 
   enterBattlePhase() {
-    if (this.phase === 'MAIN') {
-      this.phase = 'BATTLE';
-      this.message = `${this.sideName(this.side)} — Battle Phase (chọn quân để đi).`;
+    if (this.phase !== 'MAIN') return { ok: false };
+    const stuck = !this.usedMainCard && this._noMoveError();
+    if (stuck) return stuck;
+    this.phase = 'BATTLE';
+    this.message = `${this.sideName(this.side)} — Battle Phase (chọn quân để đi).`;
+    return { ok: true };
+  }
+
+  /**
+   * Called once the Main card is spent. Without a legal move the turn cannot reach a chess move:
+   * it is checkmate when in check, otherwise the turn is passed.
+   */
+  _continueAfterCard() {
+    if (hasAnyLegalMove(this.B, this.side)) {
+      this.phase = 'MAIN';
+      return this.enterBattlePhase();
     }
+    if (inCheck(this.B, this.side)) {
+      this.phase = 'GAME_OVER';
+      this.winner = 1 - this.side;
+      this.message = `Chiếu hết! ${this.sideName(this.winner)} thắng.`;
+      return { ok: true, gameOver: true };
+    }
+    return this._finishTurn();
   }
 
   sideName(s) {
@@ -114,6 +146,8 @@ export class GameEngine {
     const card = CARD_MAP[cardId];
     if (!card || card.type !== 'trap') return { ok: false, error: 'Đây không phải lá Bẫy.' };
     if (this.traps[this.side].length >= 2) return { ok: false, error: 'Khu vực Bẫy đã đầy (tối đa 2).' };
+    const stuck = this._noMoveError();
+    if (stuck) return stuck;
 
     this.hands[this.side].splice(handIdx, 1);
     this.traps[this.side].push(cardId);
@@ -250,10 +284,7 @@ export class GameEngine {
       });
       return this._finishTurn();
     }
-    // May be called right after a Trap window: leave 'TRAP_PROMPT' before advancing
-    this.phase = 'MAIN';
-    this.enterBattlePhase();
-    return { ok: true };
+    return this._continueAfterCard();
   }
 
   /**
@@ -287,7 +318,14 @@ export class GameEngine {
     if (captured) {
       const capTrapIdx = this.traps[opp].findIndex((tid) => {
         const t = CARD_MAP[tid];
-        return t?.trigger === 'on_enemy_capture' && t.canTrigger({ captured, attackerSurvives });
+        if (t?.trigger !== 'on_enemy_capture' || !t.canTrigger({ captured, attackerSurvives, movingPiece })) return false;
+        // The attacker's King must not end up in check because of the trap
+        let result = cleanedBoard;
+        if (tid === 'mirror_force') {
+          result = cloneBoard(nextBoard);
+          result[to] = null;
+        }
+        return !inCheck(result, this.side);
       });
       if (capTrapIdx !== -1) {
         this.pendingTrap = {
@@ -369,9 +407,9 @@ export class GameEngine {
           kind: 'trap_trigger',
           text: `Phép "${CARD_MAP[pt.cardId].name}" bị vô hiệu hóa!`
         });
-        this.phase = 'BATTLE';
-        this.message = `${trapCard.name} đã vô hiệu hóa phép! Tiếp tục Battle Phase.`;
-        return { ok: true, negated: true };
+        const next = this._continueAfterCard();
+        if (this.phase === 'BATTLE') this.message = `${trapCard.name} đã vô hiệu hóa phép! Tiếp tục Battle Phase.`;
+        return { ...next, negated: true };
       } else {
         const res = this._applyCardEffect(pt.cardId, pt.picks);
         return this._afterMainCard(res, pt.cardId);

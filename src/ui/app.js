@@ -530,6 +530,19 @@ function executeMoveUI(from, to, promo) {
   afterPlayerAction(res);
 }
 
+// Dialogs that wait for a choice: Esc (or the Android back gesture) must not dismiss them
+for (const id of ['promoDialog', 'trapDialog']) {
+  const dialog = $(id);
+  dialog.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') ev.preventDefault(); });
+  dialog.addEventListener('cancel', (ev) => ev.preventDefault());
+  dialog.addEventListener('close', () => { if (dialog.dataset.pending) dialog.showModal(); });
+}
+
+function closeChoice(id) {
+  delete $(id).dataset.pending;
+  $(id).close();
+}
+
 function askPromotion(cb) {
   busy = true;
   const grid = $('promoGrid');
@@ -539,12 +552,13 @@ function askPromotion(cb) {
     b.type = 'button';
     b.innerHTML = `<img src="${PIECE_IMAGES[engine.side + t]}" width="48" height="48" alt="${t}" />`;
     b.onclick = () => {
-      $('promoDialog').close();
+      closeChoice('promoDialog');
       busy = false;
       cb(t);
     };
     grid.appendChild(b);
   }
+  $('promoDialog').dataset.pending = '1';
   $('promoDialog').showModal();
 }
 
@@ -591,10 +605,11 @@ function handleTrapPrompt() {
   $('trapTitle').textContent = `Kích hoạt Bẫy: ${trapCard.name}?`;
   $('trapDesc').textContent = trapCard.description;
   render();
+  $('trapDialog').dataset.pending = '1';
   $('trapDialog').showModal();
 
   $('trapYesBtn').onclick = () => {
-    $('trapDialog').close();
+    closeChoice('trapDialog');
     if (netMode === 'guest') {
       p2p.send({ type: 'ACTION', action: 'trapDecision', activate: true });
       return;
@@ -613,7 +628,7 @@ function handleTrapPrompt() {
     maybeRunAI();
   };
   $('trapNoBtn').onclick = () => {
-    $('trapDialog').close();
+    closeChoice('trapDialog');
     if (netMode === 'guest') {
       p2p.send({ type: 'ACTION', action: 'trapDecision', activate: false });
       return;

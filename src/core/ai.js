@@ -12,6 +12,7 @@ import {
   applyMove,
   hasKing,
   legalMoves,
+  hasAnyLegalMove,
   cloneBoardPreserveEp
 } from './chess.js';
 import { CARD_MAP, getCardCombos } from './cards.js';
@@ -88,7 +89,9 @@ export function chooseMainAction(engine, level = 2) {
     : baseScore;
 
   let bestAction = { action: 'skip' };
-  let bestGain = level === 3 ? 25 : 40;
+  // Without a legal move a card is the only way out: take the best one, whatever it costs
+  const mustPlayCard = !hasAnyLegalMove(engine.B, s);
+  let bestGain = mustPlayCard ? -Infinity : level === 3 ? 25 : 40;
 
   // Evaluate Fusion & Spell cards
   hand.forEach((cardId, handIdx) => {

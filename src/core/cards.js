@@ -140,8 +140,13 @@ export const CARDS = [
     badge: '✦',
     art: 'assets/cards/switch_places.jpg',
     picks: 2,
-    description: 'Đổi chỗ 2 quân bất kỳ của bạn (không làm Vua bị chiếu).',
-    canPick: (B, pk, i) => Boolean(B[i]),
+    description: 'Đổi chỗ 2 quân bất kỳ của bạn (không làm Vua bị chiếu, không đưa Tốt vào hàng đầu hoặc hàng cuối).',
+    canPick: (B, pk, i) => {
+      if (!B[i]) return false;
+      if (!pk.length) return true;
+      const edge = (sq) => row(sq) === 0 || row(sq) === 7;
+      return !(B[pk[0]].t === 'p' && edge(i)) && !(B[i].t === 'p' && edge(pk[0]));
+    },
     resolve: (B, [i, j]) => {
       const tmp = B[i];
       B[i] = { ...B[j], m: 1 };
@@ -232,8 +237,8 @@ export const CARDS = [
     badge: '⛨',
     art: 'assets/cards/mirror_force.jpg',
     trigger: 'on_enemy_capture',
-    description: 'Bẫy úp: Khi đối phương ăn quân (không phải Tốt) của bạn, tiêu diệt luôn quân tấn công.',
-    canTrigger: (ctx) => ctx.captured && ctx.captured.t !== 'p' && ctx.attackerSurvives
+    description: 'Bẫy úp: Khi đối phương ăn quân (không phải Tốt) của bạn, tiêu diệt luôn quân tấn công (trừ Vua; không dùng được nếu việc đó làm Vua địch bị chiếu).',
+    canTrigger: (ctx) => ctx.captured && ctx.captured.t !== 'p' && ctx.attackerSurvives && ctx.movingPiece?.t !== 'k'
   },
   {
     id: 'trap_hole',
@@ -251,7 +256,7 @@ export const CARDS = [
     type: 'trap',
     badge: '⛨',
     trigger: 'on_enemy_capture',
-    description: 'Bẫy úp: Khi đối phương định ăn Hậu hoặc Xe của bạn, vô hiệu hóa đòn ăn đó.',
+    description: 'Bẫy úp: Khi đối phương định ăn Hậu hoặc Xe của bạn, vô hiệu hóa đòn ăn đó (không dùng được nếu việc đó làm Vua địch bị chiếu).',
     canTrigger: (ctx) => ctx.captured && ('qr'.includes(ctx.captured.t) || ctx.captured.t === 'c')
   },
   {

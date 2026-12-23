@@ -149,7 +149,7 @@ export function applyMove(B, i, j, promo) {
   const p = { ...n[i], m: 1 };
   const t = n[j];
 
-  if (p.t === 'p' && (row(j) === 0 || row(j) === 7)) {
+  if (p.t === 'p' && row(j) === (p.s ? 7 : 0)) {
     p.t = promo || 'q';
     delete p.el;
     delete p.bomb;
