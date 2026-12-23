@@ -11,6 +11,8 @@ Khi người dùng yêu cầu thêm một lá bài mới vào dự án `d:\chess
    - Chọn `type`: `'fusion'`, `'spell'`, hoặc `'trap'`.
    - Với `'fusion'` / `'spell'`: khai báo `picks`, `targetMode` (`'own' | 'enemy' | 'empty_home'`), `canPick(B, pk, i, side, graveyard)`, và `resolve(B, pk, side, graveyard)`. Đảm bảo không làm Vua phe mình bị chiếu (hàm `getValidCardPicks` đã tự kiểm tra `!inCheck`).
    - Với `'trap'`: khai báo `trigger` (`'on_enemy_capture' | 'on_enemy_enter_half' | 'on_enemy_spell'`) và `canTrigger(ctx)`, sau đó xử lý hiệu ứng trong `GameEngine.resolveTrapDecision()` ở `src/core/engine.js`.
+   - Luật bất biến: không lá bài nào được làm mất Vua hoặc để bên vừa đi bị chiếu. Trap `on_enemy_capture` mới nào làm bàn cờ thay đổi khác Khiên Thánh thì phải cập nhật phần tính `result` trong `GameEngine.playMove()`.
+   - Sau khi lá bài được dùng, đi tiếp qua `_continueAfterCard()` (xử lý trường hợp không còn nước đi); không gán `phase = 'BATTLE'` trực tiếp.
 
 2. **Thêm icon/art trong `src/ui/pieces.js`**:
    - Thêm ký hiệu vào `CARD_ICONS` hoặc đường dẫn ảnh vào `art` của lá bài trong `assets/cards/`.
